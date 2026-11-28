@@ -321,6 +321,7 @@ type Props = {
   ultimaDe: (nome: string) => { feito_em: string; series: SerieFeita[] } | null
   /** Coisas que ficam no topo (aviso da série sugerida, PDF). */
   topo?: ReactNode
+  entradaSimples?: boolean
   salvando: boolean
   erro: string | null
   onVoltar: () => void
@@ -334,7 +335,7 @@ type Props = {
  * exercícios, anotar carga e repetições e o descanso. Tudo fica salvo no
  * aparelho a cada toque, então fechar o app não perde nada.
  */
-export function SessaoTreino({ treino, comPersonal, comoFazerDe, ultimaDe, topo, salvando, erro, onVoltar, onCamera, onConcluir }: Props) {
+export function SessaoTreino({ treino, comPersonal, comoFazerDe, ultimaDe, topo, entradaSimples = false, salvando, erro, onVoltar, onCamera, onConcluir }: Props) {
   const [sessao, setSessao] = useState<Sessao | null>(() => lerGuardada(treino.id))
   const [agora, setAgora] = useState(() => Date.now())
   const [descanso, setDescanso] = useState<Descanso | null>(null)
@@ -428,6 +429,27 @@ export function SessaoTreino({ treino, comPersonal, comoFazerDe, ultimaDe, topo,
         onDescanso={(s) => comecarDescanso(s, ex.nome)}
         onCamera={onCamera}
       />
+    )
+  }
+
+  if (entradaSimples && !sessao) {
+    return (
+      <div className="tela entrada-aluno">
+        <header className="topo"><button className="voltar" onClick={onVoltar}>← Treinos</button></header>
+        <section className="cartao destaque">
+          <h1>{treino.nome || `Treino ${treino.letra}`}</h1>
+          <button type="button" className="botao grande" onClick={iniciar}>
+            <PlayCircle size={22} /> Iniciar treino
+          </button>
+        </section>
+        <details className="treino-opcoes">
+          <summary>Ver exercícios do treino</summary>
+          <div className="treino-opcoes-conteudo">
+            {topo}
+            <ol className="lista-sessao">{treino.exercicios.map((_, i) => cartao(i))}</ol>
+          </div>
+        </details>
+      </div>
     )
   }
 

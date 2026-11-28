@@ -9370,3 +9370,21 @@ p.selo-aluno {
 .guia-postura-foto figcaption {
   padding: 0.65rem 0;
 }
+
+.entrada-aluno {
+  gap: 0.85rem;
+}
+
+.entrada-aluno .treino-opcoes {
+  padding: 0.6rem 0.35rem;
+}
+
+.entrada-aluno .treino-opcoes > summary {
+  color: var(--texto-sec);
+  font-weight: 500;
+}
+
+.entrada-aluno .proximo-treino {
+  min-height: 235px;
+  align-content: center;
+}

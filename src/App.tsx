@@ -408,7 +408,7 @@ function Telas({ inicial }: { inicial: Screen }) {
     return (
       <Home
         history={history}
-        onStart={() => comDados({ name: 'avaliacao' })}
+        onStart={() => go({ name: 'avaliacao' })}
         onOpen={(a) => go({ name: 'resultado', assessment: a })}
         onEstudio={() => go({ name: 'estudio' })}
         onExercicio={() => comDados({ name: 'exercicio' })}

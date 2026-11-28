@@ -12,8 +12,7 @@ export function GuiaFotosPostura({ etapa }: { etapa: number }) {
 
   return (
     <div className="guia-postura">
-      <p className="dica-sec">Deslize para ver as quatro posições.</p>
-      <div ref={faixa} className="guia-postura-fotos" tabIndex={0} role="region" aria-label="Posições da avaliação de postura">
+      <div ref={faixa} className="guia-postura-fotos" tabIndex={0} role="region" aria-label="Posições da avaliação de postura. Deslize para ver os outros ângulos.">
         {VIEWS.map(({ id, label }, i) => (
           <figure key={id} className="guia-postura-foto" aria-current={etapa === i ? 'step' : undefined}>
             <img src={`/aluno/pose-${id}.webp`} alt={`Posição de ${label.toLowerCase()}, com o corpo inteiro visível`} width={360} height={420} />

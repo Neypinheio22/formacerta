@@ -192,6 +192,7 @@ export function TelaTreino({ perfil, abrir, onVoltar, onCamera, onCarga, onPerso
         key={treino.id}
         treino={treino}
         comPersonal={anotar}
+        entradaSimples={aluno}
         comoFazerDe={(nome) => comoFazerDe(exercicios.lista, nome, profissionalId)}
         ultimaDe={(nome) => ultimaCarga(t.feitos, nome)}
         salvando={salvando}
@@ -325,24 +326,26 @@ export function TelaTreino({ perfil, abrir, onVoltar, onCamera, onCarga, onPerso
     </>
   )
 
+  if (aluno) {
+    return (
+      <div className="tela entrada-aluno">
+        {aviso && <p className="mensagem ok">{aviso}</p>}
+        <ProximoTreinoCartao treino={t.proximo} carregando={t.carregando} sugerida={t.sugerida} sexo={t.ficha?.sexo} onAbrir={setAberto} />
+        <details className="treino-opcoes">
+          <summary>Ver ficha completa e histórico</summary>
+          <div className="treino-opcoes-conteudo">{opcoes}</div>
+        </details>
+      </div>
+    )
+  }
+
   return (
     <div className="tela">
       <header className="topo">
-        <button className="voltar" onClick={onVoltar}>
-          ← Início
-        </button>
+        <button className="voltar" onClick={onVoltar}>← Início</button>
       </header>
       <h1>Treinos</h1>
-      {aviso && <p className="mensagem ok">{aviso}</p>}
-      {aluno ? (
-        <>
-          <ProximoTreinoCartao treino={t.proximo} carregando={t.carregando} sugerida={t.sugerida} sexo={t.ficha?.sexo} onAbrir={setAberto} />
-          <details className="cartao treino-opcoes">
-            <summary>Ver ficha completa e histórico</summary>
-            <div className="treino-opcoes-conteudo">{opcoes}</div>
-          </details>
-        </>
-      ) : opcoes}
+      {opcoes}
     </div>
   )
 }

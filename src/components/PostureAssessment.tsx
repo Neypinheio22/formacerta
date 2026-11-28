@@ -51,6 +51,23 @@ export function PostureAssessment({ onDone, onCancel, comGuia = false }: Props) 
     })
   }
 
+  if (comGuia && !fotoLiberada) {
+    return (
+      <div className="tela entrada-aluno">
+        <header className="topo">
+          <button className="voltar" onClick={onCancel}>← Início</button>
+        </header>
+        <h1>{step === 0 ? 'Quer fazer sua avaliação de postura?' : view.label}</h1>
+        <p className="dica-sec">{step === 0 ? 'Quatro fotos, uma de cada vez.' : view.hint}</p>
+        <GuiaFotosPostura etapa={step} />
+        {loadError && <p className="camera-erro" role="alert">Não foi possível preparar a câmera. Verifique a internet e recarregue a página.</p>}
+        <button className="botao grande" disabled={!detector} onClick={() => setFotoLiberada(true)}>
+          {step === 0 ? 'Começar avaliação' : 'Abrir câmera'}
+        </button>
+      </div>
+    )
+  }
+
   return (
     <div className="tela">
       <header className="topo">
@@ -70,17 +87,10 @@ export function PostureAssessment({ onDone, onCancel, comGuia = false }: Props) 
 
       <h1>{view.label}</h1>
       <p className="dica">{view.hint}</p>
-      <p className="dica-sec">Apoie o celular na altura da cintura, a uns 2 a 3 metros. Use roupa justa e prenda o cabelo.</p>
+      {!preview && <p className="dica-sec">Apoie o celular na altura da cintura, a uns 2 a 3 metros. Use roupa justa e prenda o cabelo.</p>}
 
       {loadError && <p className="camera-erro">Não foi possível carregar a análise. Verifique a internet e recarregue a página.</p>}
       {!loadError && !detector && <p className="carregando">Preparando a análise de postura…</p>}
-
-      {comGuia && !fotoLiberada && (
-        <>
-          <GuiaFotosPostura etapa={step} />
-          <button className="botao grande" disabled={!detector} onClick={() => setFotoLiberada(true)}>Abrir câmera</button>
-        </>
-      )}
 
       {detector && fotoLiberada && !preview && <CameraCapture view={view.id} detector={detector} onCapture={onCapture} />}
 
