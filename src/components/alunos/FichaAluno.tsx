@@ -39,6 +39,7 @@ export function FichaAluno({ ficha, meuId, podeEditar, nome, textoVoltar, onVolt
   const [aba, setAba] = useState<'analise' | 'evolucao' | 'treino'>('analise')
   const [dados, setDados] = useState(ficha)
   const [abrirRotina, setAbrirRotina] = useState<Vista | undefined>()
+  const podeCriarAcesso = podeEditar && dados?.profissional_id === meuId && !dados.aluno_id
 
   const carregar = useCallback(async () => {
     const r = await listarResultados(ficha ? { fichaId: ficha.id } : { alunoId: meuId })
@@ -146,7 +147,7 @@ export function FichaAluno({ ficha, meuId, podeEditar, nome, textoVoltar, onVolt
         />
       )}
 
-      {modo === 'acesso' && dados && (
+      {modo === 'acesso' && dados && podeCriarAcesso && (
         <NovoAluno
           nomeFixo={dados.nome}
           fichaId={dados.id}
@@ -197,10 +198,12 @@ export function FichaAluno({ ficha, meuId, podeEditar, nome, textoVoltar, onVolt
                   </div>
                   {dados.aluno_id ? (
                     <p className="dica-sec">✓ Tem acesso ao app e vê a própria evolução.</p>
-                  ) : (
+                  ) : podeCriarAcesso ? (
                     <button className="link" onClick={() => setModo('acesso')}>
                       <UserPlus size={14} /> Criar acesso ao app para {dados.nome.split(' ')[0]} ver a evolução
                     </button>
+                  ) : dados.profissional_id && (
+                    <p className="dica-sec">O profissional responsável pela ficha pode criar o acesso do aluno.</p>
                   )}
                 </>
               )}
