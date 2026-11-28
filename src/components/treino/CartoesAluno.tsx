@@ -1,5 +1,7 @@
 import { ArrowRight, Dumbbell, Droplet, Minus, Plus } from 'lucide-react'
 import { useState } from 'react'
+import { CapaAluno } from '../CapaAluno'
+import type { Ficha } from '../../nuvem/fichas'
 import type { Treino } from '../../nuvem/treinos'
 import { COPO_ML, diaLocal, litros, metaAguaPorPeso } from '../../treino/semana'
 
@@ -39,22 +41,22 @@ export function SemanaCartao({ feitos, meta, podeMudar, onMudar }: { feitos: num
   )
 }
 
-/** Próximo treino da ficha montada pelo personal. */
-export function ProximoTreinoCartao({ treino, sugerida, onAbrir }: { treino: Treino; sugerida?: boolean; onAbrir: () => void }) {
+/** Mostra o dia local e abre o próximo treino da sequência. */
+export function ProximoTreinoCartao({ treino, carregando, sugerida, sexo, onAbrir }: { treino: Treino | null; carregando: boolean; sugerida?: boolean; sexo?: Ficha['sexo']; onAbrir: (letra: string) => void }) {
+  const dia = new Intl.DateTimeFormat('pt-BR', { weekday: 'long' }).format(new Date())
   return (
-    <section className="cartao destaque proximo-treino">
-      <span className="dica-sec">{sugerida ? 'Próximo treino · série sugerida pelo app' : 'Próximo treino'}</span>
-      <h2>
-        <span className="verde">{treino.letra}</span>
-        {treino.nome && ` · ${treino.nome}`}
-      </h2>
-      <p className="dica-sec">
-        {treino.exercicios.length} exercício{treino.exercicios.length === 1 ? '' : 's'}
-      </p>
-      {sugerida && <p className="dica-sec aviso-curto">Sugestão geral. Procure um personal qualificado para montar o seu treino.</p>}
-      <button className="botao" onClick={onAbrir}>
-        Ir para o treino <ArrowRight size={18} strokeWidth={2.5} />
-      </button>
+    <section className="cartao destaque proximo-treino capa-aluno">
+      <CapaAluno tipo="treino" sexo={sexo} />
+      <span className="dica-sec">Hoje é {dia}.</span>
+      {treino ? (
+        <>
+          <h2>Quer abrir seu {sugerida ? 'treino sugerido' : 'próximo treino'}?</h2>
+          <p className="dica-sec">Treino {treino.letra}{treino.nome && treino.nome !== `Treino ${treino.letra}` && ` · ${treino.nome}`}</p>
+          <button className="botao grande" onClick={() => onAbrir(treino.letra)}>
+            Abrir treino <ArrowRight size={18} />
+          </button>
+        </>
+      ) : <p className="dica-sec" role="status">{carregando ? 'Carregando seu treino…' : 'Nenhum treino disponível agora.'}</p>}
     </section>
   )
 }

@@ -221,6 +221,7 @@ function Telas({ inicial }: { inicial: Screen }) {
     if (screen.name === 'avaliacao') {
       return (
         <PostureAssessment
+          comGuia={perfil?.papel === 'aluno'}
           onCancel={() => go({ name: 'inicio' })}
           onDone={(a) => {
             saveAssessment(a)

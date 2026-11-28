@@ -11,7 +11,7 @@ import { FormAvaliar, ResumoFeedback } from './Feedbacks'
 import { OrientacoesAluno } from './Orientacoes'
 import { useAtualizacao } from './useAtualizacao'
 import { diaLocal } from '../../treino/semana'
-import { SemanaCartao } from './CartoesAluno'
+import { ProximoTreinoCartao, SemanaCartao } from './CartoesAluno'
 import { CartaoBibliotecaExercicios } from './BibliotecaExercicios'
 import { useExercicios } from './useExercicios'
 import { ListaMateriais } from './Materiais'
@@ -216,19 +216,9 @@ export function TelaTreino({ perfil, abrir, onVoltar, onCamera, onCarga, onPerso
       />
     )
 
-  return (
-    <div className="tela">
-      <header className="topo">
-        <button className="voltar" onClick={onVoltar}>
-          ← Início
-        </button>
-      </header>
-      <h1>Treinos</h1>
-      {aviso && <p className="mensagem ok">{aviso}</p>}
-
+  const opcoes = (
+    <>
       {aluno && <SemanaCartao feitos={t.feitosNaSemana} meta={t.meta} podeMudar={!t.metaDoPersonal && !t.treinos.length} onMudar={t.mudarMetaLocal} />}
-
-      {t.carregando && aluno && <p className="carregando">Carregando sua ficha…</p>}
 
       {t.sugerida && <AvisoSugerida temFicha={!!t.ficha?.profissional_id} motivos={t.ajuste?.motivos} onPersonais={onPersonais} />}
 
@@ -332,6 +322,27 @@ export function TelaTreino({ perfil, abrir, onVoltar, onCamera, onCarga, onPerso
       </section>
 
       {aluno && <ListaMateriais />}
+    </>
+  )
+
+  return (
+    <div className="tela">
+      <header className="topo">
+        <button className="voltar" onClick={onVoltar}>
+          ← Início
+        </button>
+      </header>
+      <h1>Treinos</h1>
+      {aviso && <p className="mensagem ok">{aviso}</p>}
+      {aluno ? (
+        <>
+          <ProximoTreinoCartao treino={t.proximo} carregando={t.carregando} sugerida={t.sugerida} sexo={t.ficha?.sexo} onAbrir={setAberto} />
+          <details className="cartao treino-opcoes">
+            <summary>Ver ficha completa e histórico</summary>
+            <div className="treino-opcoes-conteudo">{opcoes}</div>
+          </details>
+        </>
+      ) : opcoes}
     </div>
   )
 }

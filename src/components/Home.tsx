@@ -3,6 +3,7 @@ import { avisoDoPlano, type Direitos, type Servico } from '../nuvem/planos'
 import type { Assessment } from '../pose/types'
 import { Activity, AlertTriangle, ArrowRight, BadgeCheck, Brain, Clapperboard, Crown, Dumbbell, FileText, Footprints, HeartPulse, PersonStanding, PlayCircle, Ruler, Sparkles, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
+import { CapaAluno } from './CapaAluno'
 import { FundoHex } from './FundoHex'
 import { Logo } from './Logo'
 import { CartaoReavaliacao } from './plano/Reavaliacoes'
@@ -123,6 +124,20 @@ export function Home({ history, onStart, onOpen, onEstudio, onExercicio, onCarga
         </header>
       )}
 
+      {aluno && (
+        <>
+          <ProximoTreinoCartao treino={treino.proximo} carregando={treino.carregando} sugerida={treino.sugerida} sexo={treino.ficha?.sexo} onAbrir={onTreino} />
+          <section className="cartao destaque capa-aluno">
+            <CapaAluno tipo="avaliacao" sexo={treino.ficha?.sexo} />
+            <h2>Quer fazer sua avaliação de postura?</h2>
+            <p className="dica-sec">O app guia você em quatro fotos, uma de cada vez.</p>
+            <button className="botao grande" onClick={onStart}>
+              Começar avaliação <ArrowRight size={20} />
+            </button>
+          </section>
+        </>
+      )}
+
       {aviso && (
         <section className={`cartao aviso-plano ${aviso.tipo}`}>
           <span className="etiqueta">
@@ -149,27 +164,24 @@ export function Home({ history, onStart, onOpen, onEstudio, onExercicio, onCarga
 
       {aluno && perfil && <CartaoMeusDados meuId={perfil.id} onAbrir={onMeusDados} />}
 
-      {aluno && (
-        <>
-          <SemanaCartao feitos={treino.feitosNaSemana} meta={treino.meta} podeMudar={!treino.metaDoPersonal && !treino.treinos.length} onMudar={treino.mudarMetaLocal} />
-          {treino.proximo && <ProximoTreinoCartao treino={treino.proximo} sugerida={treino.sugerida} onAbrir={() => onTreino(treino.proximo!.letra)} />}
-        </>
-      )}
+      {aluno && <SemanaCartao feitos={treino.feitosNaSemana} meta={treino.meta} podeMudar={!treino.metaDoPersonal && !treino.treinos.length} onMudar={treino.mudarMetaLocal} />}
 
       {perfil && <VitrineCarrossel onAbrir={onVitrine} />}
 
       {perfil && <CartaoReavaliacao perfil={perfil} onAbrir={aluno ? onEvolucao : onReavaliacoes} />}
 
-      <section className="cartao destaque">
-        <span className="etiqueta">
-          <Sparkles size={14} /> Correção de postura com IA
-        </span>
-        <h1>Avaliação de postura</h1>
-        <p className="dica">4 fotos paradas: frente, costas e as duas laterais. As fotos não saem do seu celular.</p>
-        <button className="botao grande" onClick={onStart}>
-          Começar avaliação <ArrowRight size={20} strokeWidth={2.5} />
-        </button>
-      </section>
+      {!aluno && (
+        <section className="cartao destaque">
+          <span className="etiqueta">
+            <Sparkles size={14} /> Correção de postura com IA
+          </span>
+          <h1>Avaliação de postura</h1>
+          <p className="dica">4 fotos paradas: frente, costas e as duas laterais. As fotos não saem do seu celular.</p>
+          <button className="botao grande" onClick={onStart}>
+            Começar avaliação <ArrowRight size={20} strokeWidth={2.5} />
+          </button>
+        </section>
+      )}
 
       {aluno && <AguaCartao />}
 

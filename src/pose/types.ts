@@ -68,6 +68,6 @@ export const LM = {
 export const VIEWS: { id: ViewId; label: string; hint: string }[] = [
   { id: 'frente', label: 'Frente', hint: 'Fique de frente para o celular, braços soltos ao lado do corpo.' },
   { id: 'costas', label: 'Costas', hint: 'Fique de costas para o celular, braços soltos ao lado do corpo.' },
-  { id: 'lateral-direita', label: 'Lateral direita', hint: 'Vire o lado direito do corpo para o celular e olhe para frente.' },
   { id: 'lateral-esquerda', label: 'Lateral esquerda', hint: 'Vire o lado esquerdo do corpo para o celular e olhe para frente.' },
+  { id: 'lateral-direita', label: 'Lateral direita', hint: 'Vire o lado direito do corpo para o celular e olhe para frente.' },
 ]

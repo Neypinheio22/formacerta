@@ -4,14 +4,16 @@ import { analyzeView, bodyVisible, computeScore } from '../pose/analysis'
 import { loadDetector } from '../pose/detector'
 import { VIEWS, type Assessment, type ViewResult } from '../pose/types'
 import { CameraCapture, type Capture } from './CameraCapture'
+import { GuiaFotosPostura } from './GuiaFotosPostura'
 import { PosePhoto } from './PosePhoto'
 
-type Props = { onDone: (a: Assessment) => void; onCancel: () => void }
+type Props = { onDone: (a: Assessment) => void; onCancel: () => void; comGuia?: boolean }
 
-export function PostureAssessment({ onDone, onCancel }: Props) {
+export function PostureAssessment({ onDone, onCancel, comGuia = false }: Props) {
   const [detector, setDetector] = useState<PoseLandmarker | null>(null)
   const [loadError, setLoadError] = useState(false)
   const [step, setStep] = useState(0)
+  const [fotoLiberada, setFotoLiberada] = useState(!comGuia)
   const [results, setResults] = useState<ViewResult[]>([])
   const [preview, setPreview] = useState<Capture | null>(null)
 
@@ -38,6 +40,7 @@ export function PostureAssessment({ onDone, onCancel }: Props) {
     if (step + 1 < VIEWS.length) {
       setResults(todos)
       setStep(step + 1)
+      setFotoLiberada(!comGuia)
       return
     }
     onDone({
@@ -72,7 +75,14 @@ export function PostureAssessment({ onDone, onCancel }: Props) {
       {loadError && <p className="camera-erro">Não foi possível carregar a análise. Verifique a internet e recarregue a página.</p>}
       {!loadError && !detector && <p className="carregando">Preparando a análise de postura…</p>}
 
-      {detector && !preview && <CameraCapture view={view.id} detector={detector} onCapture={onCapture} />}
+      {comGuia && !fotoLiberada && (
+        <>
+          <GuiaFotosPostura etapa={step} />
+          <button className="botao grande" disabled={!detector} onClick={() => setFotoLiberada(true)}>Abrir câmera</button>
+        </>
+      )}
+
+      {detector && fotoLiberada && !preview && <CameraCapture view={view.id} detector={detector} onCapture={onCapture} />}
 
       {preview && (
         <div className="revisao">
