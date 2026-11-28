@@ -22,6 +22,7 @@ import { Portao } from './components/conta/Portao'
 import { BarraInferior, type Aba } from './components/BarraInferior'
 import { Home } from './components/Home'
 import { EncontrarPersonal } from './components/conta/EncontrarPersonal'
+import { AvaliacoesParaContratar, TelaPersonal } from './components/conta/TelaPersonal'
 import { Conversa } from './components/chat/Conversa'
 import { Conversas } from './components/chat/Conversas'
 import { CentralChamadas } from './components/video/CentralChamadas'
@@ -60,6 +61,8 @@ type Screen =
   | { name: 'exercicio'; exercicio?: ExercicioId }
   | { name: 'treino'; abrir?: string }
   | { name: 'personais'; voltar: Screen }
+  | { name: 'personal' }
+  | { name: 'contratar-avaliacoes' }
   | { name: 'exercicio-vivo'; config: ConfigExercicio }
   | { name: 'exercicio-arquivo'; config: ConfigExercicio; arquivo: File }
   | { name: 'exercicio-resultado'; resultado: ResultadoExercicio }
@@ -183,7 +186,7 @@ function Telas({ inicial }: { inicial: Screen }) {
   const verResultado = useCallback((resultado: ResultadoExercicio) => go({ name: 'exercicio-resultado', resultado }), [go])
   const verCorrida = useCallback((resultado: ResultadoCorrida) => go({ name: 'corrida-resultado', resultado }), [go])
 
-  const aba: Aba | null = (['inicio', 'treino', 'conversas', 'evolucao', 'alunos', 'conta'] as const).find((a) => a === screen.name) ?? null
+  const aba: Aba | null = (['inicio', 'treino', 'conversas', 'evolucao', 'personal', 'alunos', 'conta'] as const).find((a) => a === screen.name) ?? null
   const conteudo = desenhar()
   // Chamada de vídeo: toca no celular do personal e abre por cima de qualquer tela.
   const chamadas = perfil ? <CentralChamadas perfil={perfil} /> : null
@@ -295,7 +298,19 @@ function Telas({ inicial }: { inicial: Screen }) {
     if (screen.name === 'corrida-resultado') {
       return <CorridaResultado resultado={screen.resultado} onVoltar={() => go({ name: 'inicio' })} onOutraVista={(vista) => go({ name: 'corrida', vista })} />
     }
-    if (screen.name === 'personais') return <EncontrarPersonal meuId={perfil?.id ?? ''} meuNome={perfil?.nome ?? ''} onVoltar={() => go(screen.voltar)} onConversa={(conversa) => go({ name: 'conversa', conversa, voltar: { name: 'conversas' } })} />
+    if (screen.name === 'personal')
+      return <TelaPersonal onBuscar={() => go({ name: 'personais', voltar: screen })} onAvaliacoes={() => go({ name: 'contratar-avaliacoes' })} />
+
+    if (screen.name === 'contratar-avaliacoes')
+      return (
+        <AvaliacoesParaContratar
+          profissionalId={perfil?.profissional_id}
+          onVoltar={() => go({ name: 'personal' })}
+          onPagar={(servico) => go({ name: 'pagamento', pedido: { tipo: 'avaliacao', servico }, voltar: screen })}
+        />
+      )
+
+    if (screen.name === 'personais') return <EncontrarPersonal meuId={perfil?.id ?? ''} meuNome={perfil?.nome ?? ''} onVoltar={() => go(screen.voltar)} onConversa={(conversa) => go({ name: 'conversa', conversa, voltar: screen.voltar.name === 'personal' ? screen : { name: 'conversas' } })} />
 
     if (screen.name === 'notificacoes' && perfil)
       return <Notificacoes key={screen.criar ? 'criar' : 'ver'} meuId={perfil.id} meuNome={perfil.nome || perfil.email} criar={screen.criar} onVoltar={() => go({ name: 'inicio' })} />

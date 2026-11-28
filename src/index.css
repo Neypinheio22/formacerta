@@ -9279,3 +9279,20 @@ p.selo-aluno {
 .whatsapp-audio-recarregar {
   opacity: 0.9;
 }
+
+.personal-capa {
+  display: flex;
+  align-items: flex-end;
+  min-height: clamp(225px, 52vw, 300px);
+  padding: 1.25rem;
+  border-radius: 1.25rem;
+  background-color: var(--cartao);
+  background-image: linear-gradient(0deg, rgba(2, 11, 22, 0.92), transparent 75%), url('/personal-formacerta.webp');
+  background-position: center, center 9%;
+  background-size: cover;
+  margin-bottom: 1rem;
+}
+
+.personal-capa h1 {
+  margin: 0;
+}
