@@ -12,6 +12,7 @@ import { PainelVideo } from '../video/PainelVideo'
 import { Privacidade } from './Privacidade'
 import { Suporte } from './Suporte'
 import { Termos } from './Termos'
+import { BotaoSair } from './BotaoSair'
 
 export function MinhaConta({ onVoltar, onPlanos }: { onVoltar: () => void; onPlanos: () => void }) {
   const { perfil, recarregar } = useConta()
@@ -115,7 +116,7 @@ export function MinhaConta({ onVoltar, onPlanos }: { onVoltar: () => void; onPla
     if (!confirm('Apagar a sua conta e todos os seus resultados do FormaCerta? Não tem como desfazer.')) return
     const erro = await excluirMinhaConta()
     if (erro) setErro(erro)
-    else await sair()
+    else setErro(await sair())
   }
 
   return (
@@ -296,9 +297,7 @@ export function MinhaConta({ onVoltar, onPlanos }: { onVoltar: () => void; onPla
           Meu plano e pagamentos
         </button>
       )}
-      <button className="botao-sec" onClick={() => sair()}>
-        Sair da conta
-      </button>
+      <BotaoSair>Sair da conta</BotaoSair>
       {perfil.papel !== 'admin' && (
         <button className="botao-sec perigo" onClick={excluirTudo}>
           Apagar minha conta e meus dados

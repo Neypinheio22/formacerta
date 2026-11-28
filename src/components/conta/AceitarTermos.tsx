@@ -1,12 +1,13 @@
 import { ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
-import { sair, useConta } from '../../nuvem/conta'
+import { useConta } from '../../nuvem/conta'
 import { aceitarTermos } from '../../nuvem/privacidade'
 import { Logo } from '../Logo'
 import { AceiteLgpd } from './AceiteLgpd'
 import { Privacidade } from './Privacidade'
 import { Suporte } from './Suporte'
 import { Termos } from './Termos'
+import { BotaoSair } from './BotaoSair'
 
 /** Primeiro acesso (aluno cadastrado pelo personal) ou termos novos: pede o aceite antes de abrir o app. */
 export function AceitarTermos() {
@@ -54,9 +55,7 @@ export function AceitarTermos() {
           {enviando ? 'Aguarde…' : 'Aceito e quero continuar'}
         </button>
         <p className="dica-sec">Você pode sair agora e decidir depois. Para solicitar a exclusão da sua conta, fale com o suporte abaixo.</p>
-        <button className="botao-sec" onClick={() => sair()}>
-          Agora não, sair
-        </button>
+        <BotaoSair>Agora não, sair</BotaoSair>
       </section>
       <Suporte assunto="Privacidade no FormaCerta" />
     </div>

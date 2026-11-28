@@ -45,6 +45,16 @@ export const useConta = () => useContext(ContextoConta)
 export const SUPORTE = 'ney.comercial@gmail.com'
 
 const CACHE = 'formacerta:perfil'
+let versaoCache = 0
+
+export function limparPerfilGuardado() {
+  versaoCache++
+  try {
+    localStorage.removeItem(CACHE)
+  } catch {
+    /* ignora */
+  }
+}
 
 /** Perfil guardado no aparelho, para o app abrir mesmo sem internet. */
 export function perfilGuardado(id: string): Perfil | null {
@@ -57,7 +67,9 @@ export function perfilGuardado(id: string): Perfil | null {
 }
 
 export async function buscarPerfil(id: string): Promise<Perfil | null> {
+  const versao = versaoCache
   const { data, error } = await supabase.from('perfis').select('*').eq('id', id).maybeSingle()
+  if (versao !== versaoCache) return null
   if (error) return perfilGuardado(id)
   try {
     localStorage.setItem(CACHE, JSON.stringify(data))
@@ -112,14 +124,11 @@ export async function novaSenha(senha: string) {
 }
 
 export async function sair() {
-  try {
-    localStorage.removeItem(CACHE)
-  } catch {
-    /* ignora */
-  }
-  // Este celular para de receber as notificações da conta que saiu.
+  // A inscrição push precisa da sessão para ser removida.
   await desligarPush()
-  await supabase.auth.signOut()
+  const { error } = await supabase.auth.signOut()
+  if (error) return 'Não deu para sair da conta. Confira a conexão e tente novamente.'
+  return null
 }
 
 export const senhaFraca = (s: string) => s.length < 8 || !/[a-zA-Z]/.test(s) || !/\d/.test(s)

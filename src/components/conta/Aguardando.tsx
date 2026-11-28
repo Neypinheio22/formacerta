@@ -1,7 +1,8 @@
 import { Hourglass, Lock } from 'lucide-react'
-import { sair, useConta } from '../../nuvem/conta'
+import { useConta } from '../../nuvem/conta'
 import { Logo } from '../Logo'
 import { Suporte } from './Suporte'
+import { BotaoSair } from './BotaoSair'
 
 /** Conta criada, mas o administrador ainda não liberou (ou bloqueou). */
 export function Aguardando() {
@@ -28,9 +29,7 @@ export function Aguardando() {
             Já fui liberado
           </button>
         )}
-        <button className="botao-sec" onClick={() => sair()}>
-          Sair
-        </button>
+        <BotaoSair>Sair</BotaoSair>
       </section>
       <Suporte assunto={bloqueado ? 'Acesso bloqueado no FormaCerta' : 'Liberação de acesso no FormaCerta'} />
     </div>
