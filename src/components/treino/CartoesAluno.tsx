@@ -50,8 +50,8 @@ export function ProximoTreinoCartao({ treino, carregando, sugerida, sexo, onAbri
       <span className="dica-sec">Hoje é {dia}.</span>
       {treino ? (
         <>
-          <h2>Quer abrir seu {sugerida ? 'treino sugerido' : 'próximo treino'}?</h2>
-          <p className="dica-sec">Treino {treino.letra}{treino.nome && treino.nome !== `Treino ${treino.letra}` && ` · ${treino.nome}`}</p>
+          <h2>Quer treinar hoje?</h2>
+          <p className="dica-sec">{sugerida ? 'Sugestão · ' : ''}Treino {treino.letra}{treino.nome && treino.nome !== `Treino ${treino.letra}` && ` · ${treino.nome}`}</p>
           <button className="botao grande" onClick={() => onAbrir(treino.letra)}>
             Abrir treino <ArrowRight size={18} />
           </button>

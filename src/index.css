@@ -9388,3 +9388,42 @@ p.selo-aluno {
   min-height: 235px;
   align-content: center;
 }
+
+.inicio-aluno .saudacao h1 {
+  font-size: 1.45rem;
+  margin-top: 0.55rem;
+}
+
+.inicio-aluno .capa-aluno {
+  min-height: 155px;
+  align-content: center;
+}
+
+.capa-aluno.proximo-treino {
+  text-align: left;
+  align-items: flex-start;
+}
+
+.capa-aluno.proximo-treino h2 {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.inicio-aluno-mais {
+  padding: 0.4rem 0.25rem;
+}
+
+.inicio-aluno-mais > summary {
+  color: var(--texto-sec);
+  cursor: pointer;
+}
+
+.inicio-aluno-extras {
+  display: grid;
+  gap: 1rem;
+  padding-top: 1rem;
+}
+
+.capa-aluno-neutra {
+  object-position: right 72%;
+}

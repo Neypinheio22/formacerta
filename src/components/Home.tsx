@@ -90,20 +90,118 @@ export function Home({ history, onStart, onOpen, onEstudio, onExercicio, onCarga
   const semPro = travadoNoPro(perfil, direitos)
   const aviso = avisoDoPlano(direitos)
 
+  const extras = (
+    <>
+        {perfil && <CartaoInstalar />}
+        {perfil && <CartaoNotificacoes personal={!aluno} />}
+
+        {perfil && !aluno && onNotificacoes && <CartaoNotificacoesPersonal onAbrir={() => onNotificacoes()} onCriar={() => onNotificacoes(true)} />}
+
+        {aluno && perfil && onPagarServico && <CartaoMensalidades meuId={perfil.id} onPagar={onPagarServico} />}
+
+        {aluno && perfil && onChat && <CartaoCreditosVideo meuId={perfil.id} onChat={onChat} />}
+
+        {aluno && perfil && <CartaoMeusDados meuId={perfil.id} onAbrir={onMeusDados} />}
+
+        {aluno && <SemanaCartao feitos={treino.feitosNaSemana} meta={treino.meta} podeMudar={!treino.metaDoPersonal && !treino.treinos.length} onMudar={treino.mudarMetaLocal} />}
+
+        {perfil && <VitrineCarrossel onAbrir={onVitrine} />}
+
+        {perfil && <CartaoReavaliacao perfil={perfil} onAbrir={aluno ? onEvolucao : onReavaliacoes} />}
+
+        {!aluno && (
+          <section className="cartao destaque">
+            <span className="etiqueta">
+              <Sparkles size={14} /> Correção de postura com IA
+            </span>
+            <h1>Avaliação de postura</h1>
+            <p className="dica">4 fotos paradas: frente, costas e as duas laterais. As fotos não saem do seu celular.</p>
+            <button className="botao grande" onClick={onStart}>
+              Começar avaliação <ArrowRight size={20} strokeWidth={2.5} />
+            </button>
+          </section>
+        )}
+
+        {aluno && <AguaCartao />}
+
+        {/* Com a barra de baixo, o treino tem a aba própria. */}
+        {!perfil && (
+          <Grupo
+            titulo="Treino"
+            personal={personal}
+            atalhos={[
+              { titulo: 'Exercício em vídeo', texto: 'Conta as repetições e corrige', Icone: PlayCircle, abrir: onExercicio },
+              { titulo: 'Projeção de carga', texto: 'Quanto colocar no próximo treino', Icone: Dumbbell, abrir: onCarga },
+            ]}
+          />
+        )}
+
+        <Grupo
+          titulo="Testes"
+          personal={personal}
+          semPro={semPro}
+          atalhos={[
+            { titulo: 'Corrida', texto: 'Pisada, cadência e joelhos', Icone: Footprints, abrir: onCorrida, pro: true },
+            { titulo: 'Flexibilidade', texto: 'Até onde as mãos chegam', Icone: Ruler, abrir: onFlexibilidade },
+            { titulo: 'Coluna (Adams)', texto: 'Assimetria nas costas', Icone: PersonStanding, abrir: onAdams },
+            { titulo: 'Idoso', texto: 'Berg, 6 minutos e mais', Icone: HeartPulse, abrir: onIdoso, soPersonal: true },
+          ]}
+        />
+
+        <Grupo
+          titulo={aluno ? 'Meu acompanhamento' : 'Meus alunos'}
+          personal={personal}
+          semPro={semPro}
+          atalhos={[
+            ...(perfil
+              ? [{ titulo: 'Central de Inteligência', texto: aluno ? 'Minha análise e exercícios' : '🟢🟡🔴 de cada aluno', Icone: Brain, abrir: aluno ? onEvolucao : onAlunos, pro: aluno }]
+              : []),
+            ...(aluno ? [{ titulo: 'Encontrar personal', texto: 'Profissional com CREF e chat no app', Icone: BadgeCheck, abrir: onPersonais }] : []),
+            { titulo: 'Relatório', texto: 'PDF com sua logo e registro', Icone: FileText, abrir: onRelatorio, soPersonal: true },
+            { titulo: 'Modo estúdio', texto: 'Grave com 2 ou 3 celulares', Icone: Clapperboard, abrir: onEstudio, soPersonal: true },
+          ]}
+        />
+
+        {history.length > 0 && (
+          <section className="cartao destaque">
+            <span className="etiqueta">
+              <Activity size={14} /> Seus resultados
+            </span>
+            <h2>Histórico de postura</h2>
+            <ul className="historico">
+              {(todoHistorico ? history : history.slice(0, 3)).map((a) => (
+                <li key={a.id}>
+                  <button onClick={() => onOpen(a)}>
+                    <span>{new Date(a.date).toLocaleDateString('pt-BR')}</span>
+                    <span className="nota">{a.score} pts</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {history.length > 3 && (
+              <button className="link" onClick={() => setTodoHistorico(!todoHistorico)}>
+                {todoHistorico ? 'Mostrar menos' : `Ver todas (${history.length})`}
+              </button>
+            )}
+          </section>
+        )}
+    </>
+  )
+
   return (
-    <div className="tela tela-inicio">
-      <FundoHex brilho />
+    <div className={aluno ? 'tela tela-inicio inicio-aluno' : 'tela tela-inicio'}>
+      {!aluno && <FundoHex brilho />}
 
       {perfil ? (
         <header className="saudacao">
           <div>
             <Logo size={22} />
-            <p>Bem-vindo(a),</p>
-            <h1>{perfil.nome ? perfil.nome.split(' ')[0] : perfil.email.split('@')[0]}</h1>
+            {!aluno && <p>Bem-vindo(a),</p>}
+            <h1>{aluno && 'Olá, '}{perfil.nome ? perfil.nome.split(' ')[0] : perfil.email.split('@')[0]}</h1>
           </div>
           <span className="barra-botoes">
             {(aluno ? onAvisos : onNotificacoes) && <SinoNotificacoes perfil={perfil} onAbrir={() => (aluno ? onAvisos!() : onNotificacoes!())} />}
-            {verPlanos && (
+            {verPlanos && !aluno && (
               <button className="botao-sec" onClick={onPlanos}>
                 <Crown size={14} /> Planos
               </button>
@@ -129,8 +227,7 @@ export function Home({ history, onStart, onOpen, onEstudio, onExercicio, onCarga
           <ProximoTreinoCartao treino={treino.proximo} carregando={treino.carregando} sugerida={treino.sugerida} sexo={treino.ficha?.sexo} onAbrir={onTreino} />
           <section className="cartao destaque capa-aluno">
             <CapaAluno tipo="avaliacao" sexo={treino.ficha?.sexo} />
-            <h2>Quer fazer sua avaliação de postura?</h2>
-            <p className="dica-sec">O app guia você em quatro fotos, uma de cada vez.</p>
+            <h2>Avaliação de postura</h2>
             <button className="botao grande" onClick={onStart}>
               Começar avaliação <ArrowRight size={20} />
             </button>
@@ -153,103 +250,17 @@ export function Home({ history, onStart, onOpen, onEstudio, onExercicio, onCarga
 
       {aluno && perfil && onAvisos && <CartaoAvisoNovo meuId={perfil.id} onAbrir={onAvisos} />}
 
-      {perfil && <CartaoInstalar />}
-      {perfil && <CartaoNotificacoes personal={!aluno} />}
+      {aluno ? (
+        <details className="inicio-aluno-mais">
+          <summary>Mais opções</summary>
+          <div className="inicio-aluno-extras">
+            {verPlanos && <button className="botao-sec" onClick={onPlanos}><Crown size={14} /> Planos</button>}
+            {extras}
+          </div>
+        </details>
+      ) : extras}
 
-      {perfil && !aluno && onNotificacoes && <CartaoNotificacoesPersonal onAbrir={() => onNotificacoes()} onCriar={() => onNotificacoes(true)} />}
-
-      {aluno && perfil && onPagarServico && <CartaoMensalidades meuId={perfil.id} onPagar={onPagarServico} />}
-
-      {aluno && perfil && onChat && <CartaoCreditosVideo meuId={perfil.id} onChat={onChat} />}
-
-      {aluno && perfil && <CartaoMeusDados meuId={perfil.id} onAbrir={onMeusDados} />}
-
-      {aluno && <SemanaCartao feitos={treino.feitosNaSemana} meta={treino.meta} podeMudar={!treino.metaDoPersonal && !treino.treinos.length} onMudar={treino.mudarMetaLocal} />}
-
-      {perfil && <VitrineCarrossel onAbrir={onVitrine} />}
-
-      {perfil && <CartaoReavaliacao perfil={perfil} onAbrir={aluno ? onEvolucao : onReavaliacoes} />}
-
-      {!aluno && (
-        <section className="cartao destaque">
-          <span className="etiqueta">
-            <Sparkles size={14} /> Correção de postura com IA
-          </span>
-          <h1>Avaliação de postura</h1>
-          <p className="dica">4 fotos paradas: frente, costas e as duas laterais. As fotos não saem do seu celular.</p>
-          <button className="botao grande" onClick={onStart}>
-            Começar avaliação <ArrowRight size={20} strokeWidth={2.5} />
-          </button>
-        </section>
-      )}
-
-      {aluno && <AguaCartao />}
-
-      {/* Com a barra de baixo, o treino tem a aba própria. */}
-      {!perfil && (
-        <Grupo
-          titulo="Treino"
-          personal={personal}
-          atalhos={[
-            { titulo: 'Exercício em vídeo', texto: 'Conta as repetições e corrige', Icone: PlayCircle, abrir: onExercicio },
-            { titulo: 'Projeção de carga', texto: 'Quanto colocar no próximo treino', Icone: Dumbbell, abrir: onCarga },
-          ]}
-        />
-      )}
-
-      <Grupo
-        titulo="Testes"
-        personal={personal}
-        semPro={semPro}
-        atalhos={[
-          { titulo: 'Corrida', texto: 'Pisada, cadência e joelhos', Icone: Footprints, abrir: onCorrida, pro: true },
-          { titulo: 'Flexibilidade', texto: 'Até onde as mãos chegam', Icone: Ruler, abrir: onFlexibilidade },
-          { titulo: 'Coluna (Adams)', texto: 'Assimetria nas costas', Icone: PersonStanding, abrir: onAdams },
-          { titulo: 'Idoso', texto: 'Berg, 6 minutos e mais', Icone: HeartPulse, abrir: onIdoso, soPersonal: true },
-        ]}
-      />
-
-      <Grupo
-        titulo={aluno ? 'Meu acompanhamento' : 'Meus alunos'}
-        personal={personal}
-        semPro={semPro}
-        atalhos={[
-          ...(perfil
-            ? [{ titulo: 'Central de Inteligência', texto: aluno ? 'Minha análise e exercícios' : '🟢🟡🔴 de cada aluno', Icone: Brain, abrir: aluno ? onEvolucao : onAlunos, pro: aluno }]
-            : []),
-          ...(aluno ? [{ titulo: 'Encontrar personal', texto: 'Profissional com CREF e chat no app', Icone: BadgeCheck, abrir: onPersonais }] : []),
-          { titulo: 'Relatório', texto: 'PDF com sua logo e registro', Icone: FileText, abrir: onRelatorio, soPersonal: true },
-          { titulo: 'Modo estúdio', texto: 'Grave com 2 ou 3 celulares', Icone: Clapperboard, abrir: onEstudio, soPersonal: true },
-        ]}
-      />
-
-      {history.length > 0 && (
-        <section className="cartao destaque">
-          <span className="etiqueta">
-            <Activity size={14} /> Seus resultados
-          </span>
-          <h2>Histórico de postura</h2>
-          <ul className="historico">
-            {(todoHistorico ? history : history.slice(0, 3)).map((a) => (
-              <li key={a.id}>
-                <button onClick={() => onOpen(a)}>
-                  <span>{new Date(a.date).toLocaleDateString('pt-BR')}</span>
-                  <span className="nota">{a.score} pts</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {history.length > 3 && (
-            <button className="link" onClick={() => setTodoHistorico(!todoHistorico)}>
-              {todoHistorico ? 'Mostrar menos' : `Ver todas (${history.length})`}
-            </button>
-          )}
-        </section>
-      )}
-
-      <p className="rodape">
-        Seu corpo em movimento <span className="verde">certo.</span>
-      </p>
+      {!aluno && <p className="rodape">Seu corpo em movimento <span className="verde">certo.</span></p>}
     </div>
   )
 }
