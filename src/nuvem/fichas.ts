@@ -84,6 +84,16 @@ export async function listarFichas(): Promise<{ fichas: Ficha[]; erro: string | 
   return { fichas: (data ?? []) as Ficha[], erro: error ? erroAmigavel(error) : null }
 }
 
+export async function listarAlunosContratantes() {
+  const { data, error } = await supabase.rpc('alunos_que_me_contrataram')
+  return { alunos: (data ?? []) as { id: string; nome: string }[], erro: error ? erroAmigavel(error) : null }
+}
+
+export async function abrirFichaDaConta(alunoId: string) {
+  const { data, error } = await supabase.rpc('abrir_ficha_da_conta', { aluno: alunoId })
+  return { ficha: data as Ficha | null, erro: error ? erroAmigavel(error) : null }
+}
+
 export async function criarFicha(profissionalId: string, dados: DadosFicha): Promise<{ ficha: Ficha | null; erro: string | null }> {
   const { data, error } = await supabase
     .from('fichas')
@@ -98,6 +108,8 @@ export async function editarFicha(id: string, dados: DadosFicha) {
     .from('fichas')
     .update({ ...dados, nome: dados.nome.trim(), atualizado_em: new Date().toISOString() })
     .eq('id', id)
+    .select('id')
+    .single()
   return error ? erroAmigavel(error) : null
 }
 

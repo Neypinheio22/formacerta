@@ -1,7 +1,7 @@
 import { LineChart, UserPlus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { linkWhatsApp, telefoneValido } from '../../compartilhar/whatsapp'
-import { criarFicha, fichaVazia, listarFichas, type Ficha } from '../../nuvem/fichas'
+import { abrirFichaDaConta, criarFicha, fichaVazia, listarAlunosContratantes, listarFichas, type Ficha } from '../../nuvem/fichas'
 import { listarResultados, type ResultadoNuvem } from '../../nuvem/resultados'
 import { dataCurta } from '../../testes/formato'
 import { FichaAluno } from '../alunos/FichaAluno'
@@ -20,16 +20,25 @@ export function MeusAlunos({ onVoltar, meuId, onPlanos }: { onVoltar: () => void
   const [aberta, setAberta] = useState<Ficha | null>(null)
   const [busca, setBusca] = useState('')
 
+  const [contratantes, setContratantes] = useState<{ id: string; nome: string }[]>([])
+  const [abrindo, setAbrindo] = useState<string | null>(null)
+  const personal = perfil?.papel === 'profissional'
+
   async function carregar() {
-    const [f, r] = await Promise.all([listarFichas(), listarResultados()])
+    const [f, r, c] = await Promise.all([
+      listarFichas(),
+      listarResultados(),
+      personal ? listarAlunosContratantes() : { alunos: [], erro: null },
+    ])
+    setContratantes(c.alunos)
     setFichas(f.fichas)
     setResultados(r.lista)
-    setErro(f.erro ?? r.erro)
+    setErro(f.erro ?? r.erro ?? c.erro)
   }
 
   useEffect(() => {
     carregar()
-  }, [])
+  }, [personal])
 
   if (aberta)
     return (
@@ -37,6 +46,7 @@ export function MeusAlunos({ onVoltar, meuId, onPlanos }: { onVoltar: () => void
         ficha={aberta}
         meuId={meuId}
         podeEditar
+        podeApagarFicha={!personal || !aberta.aluno_id}
         nome={aberta.nome}
         textoVoltar="Meus alunos"
         onVoltar={() => {
@@ -49,9 +59,23 @@ export function MeusAlunos({ onVoltar, meuId, onPlanos }: { onVoltar: () => void
 
   const termo = busca.trim().toLocaleLowerCase('pt-BR')
   const limite = direitos?.travado ? direitos.limite_alunos : null
-  const total = fichas?.length ?? direitos?.alunos ?? 0
+  const total = direitos?.alunos ?? fichas?.filter((f) => f.profissional_id === meuId).length ?? 0
   const noLimite = limite !== null && total >= limite
-  const lista = (fichas ?? []).filter((f) => !termo || f.nome.toLocaleLowerCase('pt-BR').includes(termo))
+  const combina = (nome: string) => nome.toLocaleLowerCase('pt-BR').includes(termo)
+  const lista = (fichas ?? []).filter((f) => combina(f.nome))
+  const semFicha = contratantes.filter((c) => !fichas?.some((f) => f.aluno_id === c.id))
+
+  async function abrirFicha(alunoId: string) {
+    setAbrindo(alunoId)
+    setErro(null)
+    const r = await abrirFichaDaConta(alunoId)
+    setAbrindo(null)
+    setErro(r.erro)
+    if (r.ficha) {
+      setAberta(r.ficha)
+      window.scrollTo(0, 0)
+    }
+  }
 
   return (
     <div className="tela">
@@ -108,20 +132,30 @@ export function MeusAlunos({ onVoltar, meuId, onPlanos }: { onVoltar: () => void
       )}
 
       {fichas === null && !erro && <p className="carregando">Carregando alunos…</p>}
-      {fichas?.length === 0 && !nova && <p className="dica-sec">Você ainda não tem alunos. Crie a primeira ficha acima.</p>}
-      {(fichas?.length ?? 0) > 5 && (
+      {fichas?.length === 0 && semFicha.length === 0 && !nova && <p className="dica-sec">Você ainda não tem alunos. Crie a primeira ficha acima.</p>}
+      {(fichas?.length ?? 0) + semFicha.length > 5 && (
         <label className="campo">
           Procurar aluno
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Nome" />
         </label>
       )}
 
+      {fichas && semFicha.filter((aluno) => combina(aluno.nome)).map((aluno) => (
+        <section className="cartao pessoa" key={aluno.id}>
+          <h3>{aluno.nome}</h3>
+          <button className="botao" disabled={abrindo !== null} onClick={() => abrirFicha(aluno.id)}>
+            {abrindo === aluno.id ? 'Abrindo ficha…' : 'Abrir ficha'}
+          </button>
+        </section>
+      ))}
+
       {lista.map((f) => {
         const dele = resultados.filter((r) => r.ficha_id === f.id)
         const ultima = dele[0]
+        const abrir = () => personal && f.aluno_id ? abrirFicha(f.aluno_id) : setAberta(f)
         return (
           <div className="cartao pessoa sem-botao aluno-cartao" key={f.id}>
-            <button className="sem-botao aluno-abrir" onClick={() => setAberta(f)}>
+            <button className="sem-botao aluno-abrir" onClick={abrir} disabled={abrindo !== null}>
               <h3>{f.nome}</h3>
               <p className="dica-sec">
                 {dele.length === 0 ? 'Nenhuma avaliação guardada' : `${dele.length} ${dele.length === 1 ? 'avaliação' : 'avaliações'} · última em ${dataCurta(ultima.feito_em)}`}
@@ -142,15 +176,15 @@ export function MeusAlunos({ onVoltar, meuId, onPlanos }: { onVoltar: () => void
               ) : (
                 <button
                   className="whats-redondo sem-numero"
-                  onClick={() => setAberta(f)}
+                  onClick={abrir} disabled={abrindo !== null}
                   title="Sem WhatsApp na ficha. Toque para abrir a ficha e colocar o número."
                   aria-label={`${f.nome} sem WhatsApp na ficha`}
                 >
                   <IconeWhatsApp />
                 </button>
               )}
-              <button className="chip chip-ok" onClick={() => setAberta(f)}>
-                <LineChart size={12} /> Evolução
+              <button className="chip chip-ok" onClick={abrir} disabled={abrindo !== null}>
+                <LineChart size={12} /> {personal && f.aluno_id ? 'Abrir ficha' : 'Evolução'}
               </button>
             </div>
           </div>
