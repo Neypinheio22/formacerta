@@ -9,6 +9,8 @@ import { AdminAlunosNovos } from './AdminAlunosNovos'
 import { AdminWhatsApp } from './AdminWhatsApp'
 import { lerAlunoAguarda, salvarConfig } from '../../nuvem/planos'
 import { ROTULO_TIPO, listarResultados, type ResultadoNuvem, type TipoResultado } from '../../nuvem/resultados'
+import { abrirFichaDaConta, type Ficha } from '../../nuvem/fichas'
+import { FichaAluno } from '../alunos/FichaAluno'
 
 type Aba = 'vendas' | 'novos' | 'whatsapp' | 'aguardando' | 'profissionais' | 'alunos' | 'resultados' | 'vitrine' | 'planos' | 'precos' | 'pagamentos' | 'repasses'
 
@@ -21,6 +23,20 @@ export function Admin({ onVoltar }: { onVoltar: () => void }) {
   const [erro, setErro] = useState<string | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [busca, setBusca] = useState('')
+  const [ficha, setFicha] = useState<Ficha | null>(null)
+  const [abrindo, setAbrindo] = useState<string | null>(null)
+
+  async function abrirFicha(alunoId: string) {
+    setAbrindo(alunoId)
+    setErro(null)
+    const r = await abrirFichaDaConta(alunoId)
+    setAbrindo(null)
+    setErro(r.erro)
+    if (r.ficha) {
+      setFicha(r.ficha)
+      window.scrollTo(0, 0)
+    }
+  }
 
   async function carregar() {
     setCarregando(true)
@@ -56,6 +72,20 @@ export function Admin({ onVoltar }: { onVoltar: () => void }) {
     const erro = await excluirConta(p.id)
     if (erro) setErro(erro)
     else carregar()
+  }
+
+  if (ficha && eu?.papel === 'admin') {
+    return (
+      <FichaAluno
+        ficha={ficha}
+        meuId={eu.id}
+        podeEditar
+        nome={ficha.nome}
+        textoVoltar="Alunos"
+        onVoltar={() => setFicha(null)}
+        onMudou={carregar}
+      />
+    )
   }
 
   return (
@@ -153,6 +183,11 @@ export function Admin({ onVoltar }: { onVoltar: () => void }) {
                   {ROTULO_SITUACAO[p.situacao]}
                 </span>
               </div>
+              {aba === 'alunos' && eu?.papel === 'admin' && (
+                <button className="botao" disabled={abrindo !== null} onClick={() => abrirFicha(p.id)}>
+                  {abrindo === p.id ? 'Abrindo ficha…' : 'Abrir ficha'}
+                </button>
+              )}
               <div className="acoes-linha">
                 {p.situacao !== 'liberado' && (
                   <button className="botao" onClick={() => mudar(p, 'liberado')}>

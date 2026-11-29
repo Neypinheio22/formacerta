@@ -20,6 +20,7 @@ type Props = {
   meuId: string
   /** Profissional ou administrador: edita a ficha e anota medidas. */
   podeEditar: boolean
+  podeApagarFicha?: boolean
   nome: string
   textoVoltar: string
   onVoltar: () => void
@@ -32,7 +33,7 @@ type Props = {
 type Modo = 'ver' | 'editar' | 'medidas' | 'acesso' | 'rotinas'
 
 /** Ficha do aluno: dados pessoais, gráficos de evolução e todas as avaliações guardadas. */
-export function FichaAluno({ ficha, meuId, podeEditar, nome, textoVoltar, onVoltar, onMudou, souOAluno = false }: Props) {
+export function FichaAluno({ ficha, meuId, podeEditar, podeApagarFicha = podeEditar, nome, textoVoltar, onVoltar, onMudou, souOAluno = false }: Props) {
   const [resultados, setResultados] = useState<ResultadoNuvem[] | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [modo, setModo] = useState<Modo>('ver')
@@ -294,7 +295,7 @@ export function FichaAluno({ ficha, meuId, podeEditar, nome, textoVoltar, onVolt
             </section>
           )}
 
-          {podeEditar && dados && (
+          {podeApagarFicha && dados && (
             <button className="botao-sec perigo" onClick={apagarTudo}>
               Apagar ficha de {dados.nome.split(' ')[0]}
             </button>
