@@ -1,34 +1,44 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../nuvem/cliente'
 import { detectarFoto } from '../../pose/detector'
-import { analyzeView, bodyVisible, computeScore } from '../../pose/analysis'
+import { computeScore } from '../../pose/analysis'
 import { VIEWS, type ViewResult } from '../../pose/types'
 import { nomeArquivo, ROTULO_POSTURA, textoPontuacao } from '../../relatorio/conteudo'
-import { baixarPdf, compartilharPdf, gerarPdf } from '../../relatorio/pdf'
+import { baixarPdf, compartilharPdf, gerarPdf, svgParaImagem } from '../../relatorio/pdf'
 import { carregarProfissional, perfilPreenchido } from '../../relatorio/profissional'
 import { analiseCompleta, secaoWhatsApp } from '../../relatorio/avaliacaoWhatsApp'
+import { PosePhoto } from '../PosePhoto'
+import { avaliarFotoRecebida, type FotoRecebida } from '../../pose/avaliarFotos'
 import './AvaliacaoWhatsApp.css'
 
-type Foto = Pick<ViewResult, 'view' | 'image' | 'width' | 'height'>
+type Foto = FotoRecebida
 type Avaliacao = { conversa_id: string; ficha_id: string; analise: { views: ViewResult[] } | null; conclusao: string; nome: string; objetivo: string; enviado_em: string; fotos: Foto[] }
 
-async function analisarFoto(foto: Foto): Promise<ViewResult> {
-  const imagem = new Image()
-  imagem.src = foto.image
-  await imagem.decode()
-  const landmarks = await detectarFoto(imagem)
-  return {
-    ...foto,
-    width: imagem.naturalWidth,
-    height: imagem.naturalHeight,
-    landmarks: landmarks ?? [],
-    findings: landmarks && bodyVisible(foto.view, landmarks)
-      ? analyzeView(foto.view, landmarks, imagem.naturalWidth, imagem.naturalHeight)
-      : [],
+async function analisarFotos(a: Avaliacao, ativo = () => true): Promise<ViewResult[]> {
+  const views: ViewResult[] = []
+  for (const foto of a.fotos) {
+    if (!ativo()) return []
+    const guardados = a.analise?.views.find((v) => v.view === foto.view)?.landmarks
+    try { views.push(await avaliarFotoRecebida({ ...foto, landmarks: guardados ?? foto.landmarks }, detectarFoto)) }
+    catch { views.push({ ...foto, landmarks: [], findings: [] }) }
   }
+  return views
+}
+
+async function guardarAnalise(a: Avaliacao, views: ViewResult[], conclusao: string) {
+  const completa = analiseCompleta(views)
+  const resumo = { completa, score: completa ? computeScore(views.flatMap((v) => v.findings)) : null, views: views.map(({ view, landmarks, findings }) => ({ view, landmarks, findings })) }
+  const { data, error } = await supabase.rpc('avaliacao_whatsapp_revisar', { p_conversa: a.conversa_id, p_analise: resumo, p_conclusao: conclusao.trim() })
+  if (error || !data) throw new Error('Não foi possível guardar a avaliação na ficha. Tente novamente.')
+}
+
+function avisoFotos(views: ViewResult[]) {
+  const faltam = VIEWS.filter((v) => !views.some((r) => r.view === v.id && r.findings.length)).map((v) => v.label.toLowerCase())
+  return `Não foi possível analisar: ${faltam.join(', ')}. Tente novamente. Se persistir, peça novas fotos dessas vistas com o corpo inteiro visível.`
 }
 
 export function AvaliacaoWhatsApp({ conversaId, fichaId, recebida = false }: { conversaId?: string; fichaId?: string; recebida?: boolean }) {
+  const fotosRef = useRef<HTMLDivElement>(null)
   const [avaliacao, setAvaliacao] = useState<Avaliacao | null>(null)
   const [erro, setErro] = useState('')
   const [conclusao, setConclusao] = useState('')
@@ -50,6 +60,7 @@ export function AvaliacaoWhatsApp({ conversaId, fichaId, recebida = false }: { c
     setAmpliada(null)
     setErro('')
     setCarregando(true)
+    setAnalisando(false)
     async function carregar() {
       try {
         const { data, error } = await (fichaId ? supabase.rpc('avaliacao_whatsapp_da_ficha', { p_ficha: fichaId }) : supabase.rpc('avaliacao_whatsapp_admin', { p_conversa: conversaId }))
@@ -59,13 +70,18 @@ export function AvaliacaoWhatsApp({ conversaId, fichaId, recebida = false }: { c
           const a = data as Avaliacao
           setAvaliacao(a)
           setConclusao(a.conclusao ?? '')
-          if (a.analise?.views) setAnalise(a.fotos.map((f) => ({ ...f, landmarks: [], findings: a.analise!.views.find((v) => v.view === f.view)?.findings ?? [] })))
+          setAnalisando(true)
+          const views = await analisarFotos(a, () => ativo)
+          if (!ativo) return
+          setAnalise(views)
+          await guardarAnalise(a, views, a.conclusao ?? '')
+          if (!analiseCompleta(views)) setErro(avisoFotos(views))
         }
         else if (recebida) setErro('A avaliação não apareceu nesta consulta. Toque em tentar novamente.')
       } catch {
-        if (ativo) setErro('Não foi possível carregar as fotos. Tente novamente.')
+        if (ativo) setErro('Não foi possível carregar ou guardar a avaliação. Tente novamente.')
       } finally {
-        if (ativo) setCarregando(false)
+        if (ativo) { setCarregando(false); setAnalisando(false) }
       }
     }
     void carregar()
@@ -75,11 +91,7 @@ export function AvaliacaoWhatsApp({ conversaId, fichaId, recebida = false }: { c
   async function prepararAnalise() {
     if (!avaliacao) return null
     if (analise && analiseCompleta(analise)) return analise
-    const views: ViewResult[] = []
-    for (const foto of avaliacao.fotos) {
-      try { views.push(await analisarFoto(foto)) }
-      catch { views.push({ ...foto, landmarks: [], findings: [] }) }
-    }
+    const views = await analisarFotos(avaliacao)
     setAnalise(views)
     return views
   }
@@ -90,8 +102,10 @@ export function AvaliacaoWhatsApp({ conversaId, fichaId, recebida = false }: { c
     setErro('')
     try {
       const views = await prepararAnalise()
-      if (views && analiseCompleta(views)) await salvar(views)
-      else setErro('A leitura automática ficou incompleta. Você pode revisar as fotos, escrever sua conclusão e gerar o PDF sem pontuação automática.')
+      if (views) {
+        await salvar(views)
+        if (!analiseCompleta(views)) setErro(avisoFotos(views))
+      }
     } catch {
       setErro('Não foi possível analisar as quatro fotos. Confira se o corpo está inteiro e tente novamente com conexão à internet.')
     } finally {
@@ -101,13 +115,12 @@ export function AvaliacaoWhatsApp({ conversaId, fichaId, recebida = false }: { c
 
   async function salvar(views = analise) {
     if (!avaliacao) return
-    const resumo = views && analiseCompleta(views) ? { score: computeScore(views.flatMap((v) => v.findings)), views: views.map(({ view, findings }) => ({ view, findings })) } : null
-    const { data, error } = await supabase.rpc('avaliacao_whatsapp_revisar', { p_conversa: avaliacao.conversa_id, p_analise: resumo, p_conclusao: conclusao.trim() })
-    if (error || !data) throw new Error('Não foi possível guardar a revisão na ficha.')
+    if (!views) throw new Error('Analise as quatro fotos primeiro.')
+    await guardarAnalise(avaliacao, views, conclusao)
   }
 
   async function baixar() {
-    if (!avaliacao || gerando || !conclusao.trim()) return
+    if (!avaliacao || gerando || !conclusao.trim() || !analise || !analiseCompleta(analise)) return
     const profissional = carregarProfissional()
     if (!perfilPreenchido(profissional) || !profissional.registro.trim()) {
       setErro('Preencha o perfil e o registro do profissional na área de Relatórios antes de gerar o PDF.')
@@ -117,14 +130,17 @@ export function AvaliacaoWhatsApp({ conversaId, fichaId, recebida = false }: { c
     setErro('')
     try {
       await salvar()
-      const views = analise ?? avaliacao.fotos.map((f) => ({ ...f, landmarks: [], findings: [] }))
+      const views = analise
+      const svgs = [...(fotosRef.current?.querySelectorAll<SVGSVGElement>('svg') ?? [])]
+      if (svgs.length !== 4) throw new Error('As quatro fotos analisadas precisam estar disponíveis.')
+      const fotosMarcadas = await Promise.all(svgs.map(async (svg, i) => ({ ...await svgParaImagem(svg), legenda: VIEWS.find((v) => v.id === avaliacao.fotos[i].view)?.label })))
       const pdf = await gerarPdf({
         modo: 'personal',
         profissional,
         avaliado: avaliacao.nome,
         data: avaliacao.enviado_em,
         conclusao: conclusao.trim(),
-        secoes: [{ ...secaoWhatsApp(avaliacao.conversa_id, avaliacao.enviado_em, views), fotos: avaliacao.fotos.map((f) => ({ ...f, legenda: VIEWS.find((v) => v.id === f.view)?.label })) }],
+        secoes: [{ ...secaoWhatsApp(avaliacao.conversa_id, avaliacao.enviado_em, views), fotos: fotosMarcadas }],
       })
       setPdfPronto(pdf)
       baixarPdf(pdf, nomeArquivo(avaliacao.nome, new Date(avaliacao.enviado_em)))
@@ -135,7 +151,7 @@ export function AvaliacaoWhatsApp({ conversaId, fichaId, recebida = false }: { c
     }
   }
 
-  if (carregando) return recebida ? <p role="status">Carregando as quatro fotos…</p> : null
+  if (carregando && !avaliacao) return recebida ? <p role="status">Carregando as quatro fotos…</p> : null
   if (!avaliacao) return erro ? <div>
     <p role="alert" className="mensagem erro">{erro}</p>
     <button className="botao-sec" onClick={() => setTentativa((n) => n + 1)}>Tentar novamente</button>
@@ -145,12 +161,13 @@ export function AvaliacaoWhatsApp({ conversaId, fichaId, recebida = false }: { c
       <h3>Avaliação de postura recebida</h3>
       <p>{avaliacao.nome} · {avaliacao.objetivo}</p>
       <p className="dica-sec">Fotos vinculadas à ficha da aluna em Alunos. A conclusão fica salva na ficha ao gerar o PDF.</p>
-      <div className="avaliacao-whatsapp-fotos">
+      <div className="avaliacao-whatsapp-fotos" ref={fotosRef}>
         {avaliacao.fotos.map((foto) => {
+          const pontos = analise?.find((v) => v.view === foto.view)?.landmarks
           const legenda = VIEWS.find((v) => v.id === foto.view)?.label
           return <figure key={foto.view} className="avaliacao-whatsapp-foto">
             <button type="button" className="avaliacao-whatsapp-ampliar" onClick={() => setAmpliada(foto)} aria-label={`Ampliar foto de ${legenda?.toLowerCase()}`}>
-              <img src={foto.image} alt={legenda} width={foto.width} height={foto.height} />
+              <PosePhoto {...foto} landmarks={pontos?.length === 33 ? pontos : null} />
               <span>Ampliar foto</span>
             </button>
             <figcaption>{legenda}</figcaption>
@@ -159,15 +176,16 @@ export function AvaliacaoWhatsApp({ conversaId, fichaId, recebida = false }: { c
       </div>
       {ampliada && <div className="avaliacao-whatsapp-ampliada" role="dialog" aria-modal="true" aria-label="Foto ampliada" onKeyDown={(e) => { if (e.key === 'Escape') setAmpliada(null); if (e.key === 'Tab') e.preventDefault() }}>
         <button className="botao-sec" autoFocus onClick={() => setAmpliada(null)}>Fechar foto</button>
-        <img src={ampliada.image} alt={VIEWS.find((v) => v.id === ampliada.view)?.label} />
+        <PosePhoto {...ampliada} landmarks={analise?.find((v) => v.view === ampliada.view)?.landmarks.length === 33 ? analise.find((v) => v.view === ampliada.view)!.landmarks : null} />
       </div>}
       <button className="botao" disabled={analisando || gerando} onClick={() => void mostrarAnalise()}>
-        {analisando ? 'Analisando as quatro fotos…' : analise && analiseCompleta(analise) ? 'Análise disponível abaixo' : 'Ver análise da avaliação (opcional)'}
+        {analisando ? 'Analisando as fotos…' : analise && analiseCompleta(analise) ? 'Avaliação concluída' : 'Analisar novamente as fotos'}
       </button>
-      {analise && analiseCompleta(analise) && <div className="avaliacao-whatsapp-analise" aria-live="polite">
-        <h4>{textoPontuacao(computeScore(analise.flatMap((v) => v.findings)))}</h4>
+      {analise && <div className="avaliacao-whatsapp-analise" aria-live="polite">
+        <h4>{analiseCompleta(analise) ? textoPontuacao(computeScore(analise.flatMap((v) => v.findings))) : 'Avaliação incompleta · aguardando foto válida'}</h4>
         {analise.map((vista) => <section key={vista.view}>
           <h4>{VIEWS.find((v) => v.id === vista.view)?.label}</h4>
+          {!vista.findings.length && <p>Refaça esta foto com o corpo inteiro, da cabeça aos pés.</p>}
           {vista.findings.map((achado) => <div key={achado.id} className="avaliacao-whatsapp-achado">
             <strong>{achado.title} · {achado.value}</strong>
             <span>{ROTULO_POSTURA[achado.status]}</span>
@@ -176,12 +194,12 @@ export function AvaliacaoWhatsApp({ conversaId, fichaId, recebida = false }: { c
         </section>)}
         <p className="dica-sec">Confira os achados com as fotos antes de escrever a conclusão profissional.</p>
       </div>}
-      <p className="dica-sec">A leitura automática é opcional. Revise as quatro fotos antes de concluir.</p>
+      <p className="dica-sec">A avaliação é calculada como no fluxo normal do app. Revise as marcações e os achados antes de concluir.</p>
       <label className="campo">Conclusão do profissional
         <textarea value={conclusao} onChange={(e) => setConclusao(e.target.value)} rows={3} maxLength={2000} />
       </label>
       {erro && <p role="alert" className="mensagem erro">{erro}</p>}
-      <button className="botao-sec" onClick={() => void baixar()} disabled={gerando || analisando || !conclusao.trim()}>
+      <button className="botao-sec" onClick={() => void baixar()} disabled={gerando || analisando || !conclusao.trim() || !analise || !analiseCompleta(analise)}>
         {gerando ? 'Preparando PDF…' : 'Baixar relatório em PDF'}
       </button>
       {pdfPronto && <button className="botao" onClick={() => void compartilharPdf(pdfPronto, nomeArquivo(avaliacao.nome, new Date(avaliacao.enviado_em)), 'Avaliação FormaCerta').catch(() => setErro('Não foi possível compartilhar. Use o PDF baixado.'))}>Compartilhar PDF pelo WhatsApp</button>}

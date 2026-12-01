@@ -21,7 +21,8 @@
   color: #3be38e;
   cursor: pointer;
 }
-.avaliacao-whatsapp-foto img {
+.avaliacao-whatsapp-foto img,
+.avaliacao-whatsapp-foto .pose-foto {
   display: block;
   width: 100%;
   height: clamp(170px, 25vh, 280px);
@@ -42,7 +43,8 @@
   padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
   background: #020b16fa;
 }
-.avaliacao-whatsapp-ampliada img {
+.avaliacao-whatsapp-ampliada img,
+.avaliacao-whatsapp-ampliada .pose-foto {
   min-height: 0;
   width: 100%;
   flex: 1;

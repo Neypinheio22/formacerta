@@ -41,7 +41,7 @@ function AvaliacaoConvite() {
     setEnviando(true)
     setErro('')
     try {
-      const fotos = avaliacao.views.map(({ view, image, width, height }) => ({ view, image, width, height }))
+      const fotos = avaliacao.views.map(({ view, image, width, height, landmarks }) => ({ view, image, width, height, landmarks }))
       const { data, error } = await supabase.rpc('avaliacao_whatsapp_enviar', {
         p_convite: convite,
         p_nome: nome.trim(),
