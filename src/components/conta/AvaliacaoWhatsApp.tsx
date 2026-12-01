@@ -26,7 +26,7 @@ async function analisarFoto(foto: Foto): Promise<ViewResult> {
   }
 }
 
-export function AvaliacaoWhatsApp({ conversaId, recebida }: { conversaId: string; recebida: boolean }) {
+export function AvaliacaoWhatsApp({ conversaId, recebida, aberta = false }: { conversaId: string; recebida: boolean; aberta?: boolean }) {
   const [avaliacao, setAvaliacao] = useState<Avaliacao | null>(null)
   const [erro, setErro] = useState('')
   const [conclusao, setConclusao] = useState('')
@@ -89,7 +89,7 @@ export function AvaliacaoWhatsApp({ conversaId, recebida }: { conversaId: string
 
   if (!avaliacao) return erro ? <p role="alert" className="mensagem erro">{erro}</p> : null
   return (
-    <details className="cartao">
+    <details className="cartao" open={aberta || undefined}>
       <summary>Avaliação de postura recebida</summary>
       <p>{avaliacao.nome} · {avaliacao.objetivo}</p>
       <div className="guia-postura-fotos">
