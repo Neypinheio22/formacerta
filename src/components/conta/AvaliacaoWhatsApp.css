@@ -1,0 +1,61 @@
+.avaliacao-whatsapp-detalhes {
+  min-width: 0;
+  margin-top: 1rem;
+}
+.avaliacao-whatsapp-fotos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+  margin: 1rem 0;
+}
+.avaliacao-whatsapp-foto {
+  min-width: 0;
+  margin: 0;
+}
+.avaliacao-whatsapp-ampliar {
+  width: 100%;
+  padding: .4rem;
+  border: 1px solid #3a5363;
+  border-radius: .75rem;
+  background: #0d1522;
+  color: #3be38e;
+  cursor: pointer;
+}
+.avaliacao-whatsapp-foto img {
+  display: block;
+  width: 100%;
+  height: clamp(170px, 25vh, 280px);
+  object-fit: contain;
+}
+.avaliacao-whatsapp-foto figcaption {
+  text-align: center;
+  margin: .4rem 0;
+}
+.avaliacao-whatsapp-ampliada {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  align-items: center;
+  padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+  background: #020b16fa;
+}
+.avaliacao-whatsapp-ampliada img {
+  min-height: 0;
+  width: 100%;
+  flex: 1;
+  object-fit: contain;
+}
+.avaliacao-whatsapp-analise {
+  margin: 1rem 0;
+}
+.avaliacao-whatsapp-achado {
+  padding: .75rem 0;
+  border-bottom: 1px solid #3a5363;
+}
+.avaliacao-whatsapp-achado span {
+  display: block;
+  color: #b5c7d1;
+}

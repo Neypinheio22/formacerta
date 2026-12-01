@@ -109,7 +109,7 @@ export function AdminAvaliacoesWhatsApp({ onConversa }: { onConversa: (id: strin
             <button className="botao-sec" onClick={() => onConversa(a.conversa_id)}>Abrir conversa</button>
           </div>
           {aberta === a.conversa_id && a.situacao === 'recebida' &&
-            <AvaliacaoWhatsApp conversaId={a.conversa_id} recebida aberta />}
+            <AvaliacaoWhatsApp conversaId={a.conversa_id} recebida />}
         </article>
       ))}
     </section>
