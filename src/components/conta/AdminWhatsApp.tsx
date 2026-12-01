@@ -1,6 +1,7 @@
 import { Bot, CalendarClock, ChevronLeft, ChevronRight, MessageCircle, Paperclip, Send, Tag, Trash2, UserRound, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { AdminImagensRobo } from './AdminImagensRobo'
+import { AdminAvaliacoesWhatsApp } from './AdminAvaliacoesWhatsApp'
 import { AdminLeadsCaptacao } from './AdminLeadsCaptacao'
 import { AvaliacaoWhatsApp } from './AvaliacaoWhatsApp'
 import {
@@ -46,7 +47,7 @@ function Pilula({ nome, cor, titulo }: { nome: string; cor: string; titulo?: str
   )
 }
 
-type Parte = 'conversas' | 'funil' | 'agendadas' | 'imagens' | 'captacao'
+type Parte = 'conversas' | 'funil' | 'agendadas' | 'imagens' | 'captacao' | 'avaliacoes'
 
 /** Administrador: conversas do robô no WhatsApp, etiquetas, funil de follow-up e mensagens agendadas. */
 export function AdminWhatsApp() {
@@ -81,6 +82,7 @@ export function AdminWhatsApp() {
             ['agendadas', 'Agendadas'],
             ['imagens', 'Imagens do robô'],
             ['captacao', 'Leads dos anúncios'],
+            ['avaliacoes', 'Avaliações do WhatsApp'],
           ] as [Parte, string][]
         ).map(([id, nome]) => (
           <button key={id} className={parte === id ? 'ativo' : ''} onClick={() => setParte(id)}>
@@ -88,7 +90,13 @@ export function AdminWhatsApp() {
           </button>
         ))}
       </div>
-      {parte === 'captacao' ? (
+      {parte === 'avaliacoes' ? (
+        <AdminAvaliacoesWhatsApp onConversa={(id) => {
+          setAberta(id)
+          setParte('conversas')
+          void recarregar()
+        }} />
+      ) : parte === 'captacao' ? (
         <AdminLeadsCaptacao />
       ) : parte === 'imagens' ? (
         <AdminImagensRobo />
