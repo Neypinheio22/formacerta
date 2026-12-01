@@ -1,7 +1,9 @@
 import { FilesetResolver, ImageSegmenter, PoseLandmarker } from '@mediapipe/tasks-vision'
 import type { Point } from './types'
 
-const asset = (path: string) => new URL(`${import.meta.env.BASE_URL}${path}`, window.location.href).href
+const base = new URL(import.meta.env.BASE_URL, window.location.href)
+const raiz = base.pathname.endsWith('/avaliacao-whatsapp/') ? new URL('../', base) : base
+const asset = (path: string) => new URL(path, raiz).href
 
 let pending: Promise<PoseLandmarker> | null = null
 let pendingMascara: Promise<PoseLandmarker> | null = null

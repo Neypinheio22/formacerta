@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deveEncaminharAudio, orientacaoContraRepeticao, recebeuEmailParaAcesso, respostaDireta, respostaInicialLead, type TurnoTriagem } from './triagem'
+import { deveEncaminharAudio, orientacaoContraRepeticao, pediuAvaliacaoGratis, recebeuEmailParaAcesso, respostaDireta, respostaInicialLead, type TurnoTriagem } from './triagem'
 
 const entrada = (texto: string): TurnoTriagem => ({ autor: 'entrada', texto })
 const robo = (texto: string): TurnoTriagem => ({ autor: 'robo', texto })
@@ -93,4 +93,11 @@ describe('continuidade do atendimento', () => {
     expect(respostaDireta([...conversa, entrada('Pode mandar um vídeo de agachamento?')])).toContain('Ver vídeo')
     expect(respostaDireta([...conversa, entrada('Quero gravar meu agachamento')])).toBeNull()
   })
+})
+
+it('oferece o convite no pedido direto de avaliação gratuita', () => {
+  expect(pediuAvaliacaoGratis('Como faço minha avaliação grátis?')).toBe(true)
+  expect(pediuAvaliacaoGratis('Quero fazer uma avaliação de postura gratuita')).toBe(true)
+  expect(pediuAvaliacaoGratis('Já fiz a avaliação grátis, cadê o relatório?')).toBe(false)
+  expect(pediuAvaliacaoGratis('A avaliação que já fiz era grátis?')).toBe(false)
 })

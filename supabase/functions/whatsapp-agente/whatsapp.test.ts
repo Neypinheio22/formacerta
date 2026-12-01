@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { lerAviso } from './whatsapp'
+import { describe, expect, it, vi } from 'vitest'
+import { lerAviso, mandarBotaoUrl } from './whatsapp'
 
 describe('webhook WhatsApp: áudio do contato', () => {
   it('preserva o ID de mídia enviado pela Meta para que o áudio seja salvo', () => {
@@ -50,4 +50,22 @@ describe('origem da conversa no WhatsApp', () => {
     expect(ler({ source_type: 'ad', source_id: 'inválido' }).anuncioId).toBeUndefined()
     expect(ler().anuncioId).toBeUndefined()
   })
+})
+
+it('envia o convite com o botão de URL sem colocar o identificador no texto', async () => {
+  const resposta = new Response(JSON.stringify({ messages: [{ id: 'wamid.demo' }] }))
+  const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(resposta)
+  vi.stubGlobal('fetch', fetchMock)
+  try {
+    const url = 'https://formacerta.app.br/avaliacao-whatsapp/#convite=demo'
+    expect(await mandarBotaoUrl('123', 'demo', '5555', 'Sua avaliação é grátis.', 'Avaliação grátis', url)).toBe('wamid.demo')
+    const payload = JSON.parse(String(fetchMock.mock.calls[0][1]?.body))
+    expect(payload.interactive).toEqual({
+      type: 'cta_url',
+      body: { text: 'Sua avaliação é grátis.' },
+      action: { name: 'cta_url', parameters: { display_text: 'Avaliação grátis', url } },
+    })
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

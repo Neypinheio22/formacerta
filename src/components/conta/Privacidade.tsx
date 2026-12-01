@@ -48,7 +48,12 @@ export function Privacidade({ onVoltar }: { onVoltar: () => void }) {
           </li>
           <li>
             <strong>Fotos:</strong> as fotos e os vídeos dos testes <strong>ficam só no celular</strong> onde o teste foi feito e não são enviados ao banco.
-            A única exceção é a vitrine (item 6).
+            Isso vale para os testes feitos dentro do app. A vitrine e a avaliação por convite do WhatsApp têm envio separado.
+          </li>
+          <li>
+            <strong>Avaliação por convite no WhatsApp:</strong> com sua autorização, as quatro fotos, o nome e o objetivo informados são armazenados de
+            forma privada e associados à conversa. O administrador acessa o envio para revisão pela equipe e devolução do relatório pelo WhatsApp.
+            Se você fez a avaliação sem conta, use o contato de privacidade ao final desta política para solicitar acesso ou exclusão do envio.
           </li>
           <li>
             <strong>Formulários de interesse:</strong> quando você solicita informações ou acesso em nossas páginas de captação, guardamos seu nome,
@@ -117,7 +122,7 @@ export function Privacidade({ onVoltar }: { onVoltar: () => void }) {
         <h2>7. Com quem dividimos</h2>
         <p>Só com empresas que fazem o app funcionar, seguindo as nossas instruções:</p>
         <ul>
-          <li>Supabase: banco de dados e fotos da vitrine, com servidor em São Paulo.</li>
+          <li>Supabase: banco de dados, fotos da vitrine e avaliações por convite, com servidor em São Paulo.</li>
           <li>Resend: envio dos e-mails de aviso e de lembrete (servidores fora do Brasil, com garantias de proteção previstas no art. 33 da LGPD).</li>
           <li>WhatsApp (Meta): troca de mensagens com o número de atendimento do FormaCerta.</li>
           <li>

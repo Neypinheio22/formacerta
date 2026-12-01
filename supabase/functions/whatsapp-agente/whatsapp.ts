@@ -77,14 +77,39 @@ export function lerAviso(aviso: unknown): { recebidas: MensagemRecebida[]; ecos:
 }
 
 /** Manda uma mensagem de texto. Devolve o id da mensagem no WhatsApp. */
-export async function mandarTexto(numeroId: string, token: string, para: string, texto: string): Promise<string | null> {
+export async function mandarTexto(numeroId: string, token: string, para: string, texto: string, previa = true): Promise<string | null> {
   const r = await fetch(`${GRAPH}/${numeroId}/messages`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: para, type: 'text', text: { preview_url: true, body: texto.slice(0, 4000) } }),
+    body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: para, type: 'text', text: { preview_url: previa, body: texto.slice(0, 4000) } }),
   })
   if (!r.ok) {
     console.error('WhatsApp não aceitou a mensagem', r.status, await r.text())
+    return null
+  }
+  const corpo = await r.json().catch(() => null)
+  return corpo?.messages?.[0]?.id ?? null
+}
+
+/** Botão de URL para uma conversa aberta no WhatsApp. */
+export async function mandarBotaoUrl(numeroId: string, token: string, para: string, texto: string, rotulo: string, url: string): Promise<string | null> {
+  const r = await fetch(`${GRAPH}/${numeroId}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: para,
+      type: 'interactive',
+      interactive: {
+        type: 'cta_url',
+        body: { text: texto },
+        action: { name: 'cta_url', parameters: { display_text: rotulo, url } },
+      },
+    }),
+  })
+  if (!r.ok) {
+    console.error('WhatsApp não aceitou o botão de avaliação', r.status)
     return null
   }
   const corpo = await r.json().catch(() => null)
