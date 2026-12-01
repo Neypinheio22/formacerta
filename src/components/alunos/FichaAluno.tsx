@@ -1,3 +1,5 @@
+import { AvaliacaoWhatsApp } from '../conta/AvaliacaoWhatsApp'
+import { useConta } from '../../nuvem/conta'
 import { Pencil, Ruler, Trash2, UserPlus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { apagarFicha, editarFicha, fichaVazia, idadeDe, listarFichas, rotuloObjetivo, salvarMeusDados, type Ficha } from '../../nuvem/fichas'
@@ -34,6 +36,7 @@ type Modo = 'ver' | 'editar' | 'medidas' | 'acesso' | 'rotinas'
 
 /** Ficha do aluno: dados pessoais, gráficos de evolução e todas as avaliações guardadas. */
 export function FichaAluno({ ficha, meuId, podeEditar, podeApagarFicha = podeEditar, nome, textoVoltar, onVoltar, onMudou, souOAluno = false }: Props) {
+  const { perfil } = useConta()
   const [resultados, setResultados] = useState<ResultadoNuvem[] | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [modo, setModo] = useState<Modo>('ver')
@@ -234,6 +237,8 @@ export function FichaAluno({ ficha, meuId, podeEditar, podeApagarFicha = podeEdi
 
       {erro && <p className="mensagem erro">{erro}</p>}
       {resultados === null && <p className="carregando">Carregando avaliações…</p>}
+
+      {modo === 'ver' && dados && perfil?.papel === 'admin' && <AvaliacaoWhatsApp fichaId={dados.id} />}
 
       {modo === 'ver' && resultados && (
         <>
