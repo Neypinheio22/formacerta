@@ -1,3 +1,4 @@
+import { fichasSemAcesso } from '../../nuvem/listagemAlunos'
 import { useEffect, useMemo, useState } from 'react'
 import { ROTULO_PAPEL, ROTULO_SITUACAO, useConta, type Perfil, type Situacao } from '../../nuvem/conta'
 import { definirSituacao, excluirConta, listarPerfis } from '../../nuvem/gestao'
@@ -9,7 +10,7 @@ import { AdminAlunosNovos } from './AdminAlunosNovos'
 import { AdminWhatsApp } from './AdminWhatsApp'
 import { lerAlunoAguarda, salvarConfig } from '../../nuvem/planos'
 import { ROTULO_TIPO, listarResultados, type ResultadoNuvem, type TipoResultado } from '../../nuvem/resultados'
-import { abrirFichaDaConta, type Ficha } from '../../nuvem/fichas'
+import { abrirFichaDaConta, listarFichas, type Ficha } from '../../nuvem/fichas'
 import { FichaAluno } from '../alunos/FichaAluno'
 
 type Aba = 'vendas' | 'novos' | 'whatsapp' | 'aguardando' | 'profissionais' | 'alunos' | 'resultados' | 'vitrine' | 'planos' | 'precos' | 'pagamentos' | 'repasses'
@@ -19,6 +20,7 @@ export function Admin({ onVoltar }: { onVoltar: () => void }) {
   const { perfil: eu } = useConta()
   const [aba, setAba] = useState<Aba>('aguardando')
   const [perfis, setPerfis] = useState<Perfil[]>([])
+  const [fichas, setFichas] = useState<Ficha[]>([])
   const [resultados, setResultados] = useState<ResultadoNuvem[]>([])
   const [erro, setErro] = useState<string | null>(null)
   const [carregando, setCarregando] = useState(true)
@@ -40,10 +42,11 @@ export function Admin({ onVoltar }: { onVoltar: () => void }) {
 
   async function carregar() {
     setCarregando(true)
-    const [p, r] = await Promise.all([listarPerfis(), listarResultados()])
+    const [p, r, f] = await Promise.all([listarPerfis(), listarResultados(), listarFichas()])
+    setFichas(f.fichas)
     setPerfis(p.perfis.filter((x) => x.id !== eu?.id))
     setResultados(r.lista)
-    setErro(p.erro ?? r.erro)
+    setErro(p.erro ?? r.erro ?? f.erro)
     setCarregando(false)
   }
 
@@ -58,6 +61,9 @@ export function Admin({ onVoltar }: { onVoltar: () => void }) {
   const filtrar = (lista: Perfil[]) => (termo ? lista.filter((p) => `${p.nome} ${p.email}`.toLocaleLowerCase('pt-BR').includes(termo)) : lista)
   const lista =
     aba === 'aguardando' ? aguardando : aba === 'profissionais' ? filtrar(perfis.filter((p) => p.papel === 'profissional')) : filtrar(perfis.filter((p) => p.papel === 'aluno'))
+
+  const semConta = fichasSemAcesso(fichas)
+  const fichasVisiveis = fichasSemAcesso(fichas, busca)
 
   async function mudar(p: Perfil, nova: Situacao) {
     const erro = await definirSituacao(p.id, nova)
@@ -107,7 +113,7 @@ export function Admin({ onVoltar }: { onVoltar: () => void }) {
           <strong>{perfis.filter((p) => p.papel === 'profissional').length}</strong> profissionais
         </div>
         <div>
-          <strong>{perfis.filter((p) => p.papel === 'aluno').length}</strong> alunos
+          <strong>{perfis.filter((p) => p.papel === 'aluno').length + semConta.length}</strong> alunos
         </div>
         <div>
           <strong>{resultados.length}</strong> resultados
@@ -161,10 +167,23 @@ export function Admin({ onVoltar }: { onVoltar: () => void }) {
           {aba === 'aguardando' && <QuemEspera />}
           {aba !== 'aguardando' && (
             <label className="campo">
-              <input placeholder="Buscar por nome ou e-mail" value={busca} onChange={(e) => setBusca(e.target.value)} />
+              <input placeholder={aba === 'alunos' ? 'Buscar por nome, e-mail ou telefone' : 'Buscar por nome ou e-mail'} value={busca} onChange={(e) => setBusca(e.target.value)} />
             </label>
           )}
-          {lista.length === 0 && <p className="dica-sec">{aba === 'aguardando' ? 'Ninguém aguardando liberação.' : 'Ninguém por aqui ainda.'}</p>}
+          {lista.length === 0 && (aba !== 'alunos' || fichasVisiveis.length === 0) && <p className="dica-sec">{aba === 'aguardando' ? 'Ninguém aguardando liberação.' : 'Ninguém por aqui ainda.'}</p>}
+          {aba === 'alunos' && fichasVisiveis.map((f) => (
+            <section className="cartao pessoa" key={`ficha-${f.id}`}>
+              <div className="pessoa-topo">
+                <div>
+                  <h3>{f.nome}</h3>
+                  <p className="dica-sec">{f.telefone || 'Telefone não informado'}</p>
+                  <p className="dica-sec">Ficha de acompanhamento · desde {new Date(f.criado_em).toLocaleDateString('pt-BR')}</p>
+                </div>
+                <span className="chip chip-neutro">Sem conta de acesso</span>
+              </div>
+              <button className="botao" onClick={() => { setFicha(f); window.scrollTo(0, 0) }}>Abrir ficha</button>
+            </section>
+          ))}
           {lista.map((p) => (
             <section className="cartao pessoa" key={p.id}>
               <div className="pessoa-topo">
