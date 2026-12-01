@@ -20,6 +20,11 @@ export function recebeuEmailParaAcesso(historico: TurnoTriagem[]): boolean {
   return Boolean(pediuEmail && motivo && /\b(nao (consigo|consegui|consegue) (entrar|acessar|fazer login)|erro (ao|para) (entrar|acessar)|problema (no login|de acesso)|nao (chegou|recebi).{0,35}e[- ]?mail|aguardando (a )?liberacao)\b/.test(normalizar(motivo.texto)))
 }
 
+export function pediuAvaliacaoGratis(mensagem: string): boolean {
+  const texto = normalizar(mensagem)
+  return /^(?:(?:como (?:faco|fazer)|quero(?: fazer)?|gostaria de fazer|fazer) )?(?:a |minha |uma )?avaliacao(?: postural| de postura)? (?:gratis|gratuita)[.!?\s]*$/.test(texto)
+}
+
 /** Responde aos pedidos mais comuns sem reiniciar o atendimento. */
 export function respostaDireta(historico: TurnoTriagem[]): string | null {
   const ultimo = historico.at(-1)

@@ -21,9 +21,9 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@1.4.0'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { escreverLembrete, MODELO_PADRAO, responder, type Ferramentas, type Turno } from './agente.ts'
-import { deveEncaminharAudio, orientacaoContraRepeticao, recebeuEmailParaAcesso, respostaDireta, respostaInicialLead } from './triagem.ts'
+import { deveEncaminharAudio, orientacaoContraRepeticao, pediuAvaliacaoGratis, recebeuEmailParaAcesso, respostaDireta, respostaInicialLead } from './triagem.ts'
 import { baixarAudioMeta } from './audio.ts'
-import { assinaturaValida, lerAviso, mandarDocumento, mandarImagem, mandarModelo, mandarTexto, marcarLidaDigitando, type EcoDoCelular, type MensagemRecebida } from './whatsapp.ts'
+import { assinaturaValida, lerAviso, mandarBotaoUrl, mandarDocumento, mandarImagem, mandarModelo, mandarTexto, marcarLidaDigitando, type EcoDoCelular, type MensagemRecebida } from './whatsapp.ts'
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void }
 
@@ -431,6 +431,28 @@ async function tratarMensagem(m: MensagemRecebida) {
     const enviadoId = await mandarTexto(m.numeroId, token, m.de, aviso)
     if (enviadoId) await guardar(c.id, 'robo', aviso, enviadoId)
     return
+  }
+
+  if (pediuAvaliacaoGratis(m.texto)) {
+    const convite = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('')
+    const { data, error } = await banco.rpc('avaliacao_whatsapp_emitir', { p_conversa: c.id, p_convite: convite })
+    if (error) console.error('Convite de avaliação indisponível', error.code)
+    if (data === true) {
+      const url = new URL('/avaliacao-whatsapp/', APP)
+      url.hash = new URLSearchParams({ convite }).toString()
+      const mensagem = 'Sua avaliação de postura é grátis. Responda às perguntas e tire as quatro fotos pelo celular, sem criar conta. Depois, nossa equipe entra em contato por aqui com o relatório em PDF.'
+      const enviadoId = await mandarBotaoUrl(m.numeroId, token, m.de, mensagem, 'Avaliação grátis', url.href)
+        ?? await mandarTexto(m.numeroId, token, m.de, `${mensagem}\n\n${url.href}`, false)
+      if (enviadoId) {
+        await guardar(c.id, 'robo', `${mensagem} [Convite individual enviado]`, enviadoId)
+        return
+      }
+    } else if (!error) {
+      const mensagem = 'Já recebemos sua avaliação. Nossa equipe vai continuar o atendimento nesta conversa.'
+      const enviadoId = await mandarTexto(m.numeroId, token, m.de, mensagem)
+      if (enviadoId) await guardar(c.id, 'robo', mensagem, enviadoId)
+      return
+    }
   }
 
   const textoTriagem = respostaDireta(historico) ?? respostaInicialLead(historico, c.nome)

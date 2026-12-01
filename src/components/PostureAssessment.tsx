@@ -7,9 +7,9 @@ import { CameraCapture, type Capture } from './CameraCapture'
 import { GuiaFotosPostura } from './GuiaFotosPostura'
 import { PosePhoto } from './PosePhoto'
 
-type Props = { onDone: (a: Assessment) => void; onCancel: () => void; comGuia?: boolean }
+type Props = { onDone: (a: Assessment) => void; onCancel: () => void; comGuia?: boolean; textoFinal?: string }
 
-export function PostureAssessment({ onDone, onCancel, comGuia = false }: Props) {
+export function PostureAssessment({ onDone, onCancel, comGuia = false, textoFinal = 'Ver resultado' }: Props) {
   const [detector, setDetector] = useState<PoseLandmarker | null>(null)
   const [loadError, setLoadError] = useState(false)
   const [step, setStep] = useState(0)
@@ -109,7 +109,7 @@ export function PostureAssessment({ onDone, onCancel, comGuia = false }: Props) 
               Refazer
             </button>
             <button className="botao" onClick={aceitar} disabled={!valida}>
-              {step + 1 < VIEWS.length ? 'Usar foto' : 'Ver resultado'}
+              {step + 1 < VIEWS.length ? 'Usar foto' : textoFinal}
             </button>
           </div>
         </div>

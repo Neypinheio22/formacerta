@@ -2,6 +2,7 @@ import { Bot, CalendarClock, ChevronLeft, ChevronRight, MessageCircle, Paperclip
 import { useEffect, useMemo, useState } from 'react'
 import { AdminImagensRobo } from './AdminImagensRobo'
 import { AdminLeadsCaptacao } from './AdminLeadsCaptacao'
+import { AvaliacaoWhatsApp } from './AvaliacaoWhatsApp'
 import {
   agendarMensagem,
   buscarAudioWhatsApp,
@@ -448,6 +449,7 @@ function CartaoConversa({
 
       {aberta && (
         <div className="chat-mensagens">
+          <AvaliacaoWhatsApp key={c.id} conversaId={c.id} recebida={c.motivo_humano === "Avaliação de postura recebida"} />
           {msgs === null && <p className="carregando">Carregando…</p>}
           {msgs?.map((m) => (
             <div key={m.id} className={`balao ${m.autor === 'entrada' ? '' : 'minha'}`}>
