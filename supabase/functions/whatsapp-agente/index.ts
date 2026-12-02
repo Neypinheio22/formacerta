@@ -18,10 +18,11 @@
 // Também é chamada a cada 5 minutos pelo pg_cron com {"tarefa": "lembretes"}:
 // manda as mensagens agendadas pelo administrador, os lembretes de 24 horas e 3 dias
 // e avisa quando um Pix gerado aqui foi pago (e move a conversa para "Fechou" no funil).
+import { ferramentasAcesso } from './acesso.ts'
 import Anthropic from 'npm:@anthropic-ai/sdk@1.4.0'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { escreverLembrete, MODELO_PADRAO, responder, type Ferramentas, type Turno } from './agente.ts'
-import { deveEncaminharAudio, orientacaoContraRepeticao, pediuAvaliacaoGratis, recebeuEmailParaAcesso, respostaDireta, respostaInicialLead } from './triagem.ts'
+import { deveEncaminharAudio, orientacaoContraRepeticao, pediuAvaliacaoGratis, respostaDireta, respostaInicialLead } from './triagem.ts'
 import { baixarAudioMeta } from './audio.ts'
 import { assinaturaValida, lerAviso, mandarBotaoUrl, mandarDocumento, mandarImagem, mandarModelo, mandarTexto, marcarLidaDigitando, type EcoDoCelular, type MensagemRecebida } from './whatsapp.ts'
 
@@ -244,9 +245,79 @@ async function passarParaHumano(c: Conversa, motivo: string, resumo: string) {
   await avisarNey(c.telefone, c.nome, motivo, resumo)
 }
 
+async function enviarConviteAvaliacao(c: Conversa, token: string) {
+  const convite = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('')
+  const { data, error } = await banco.rpc('avaliacao_whatsapp_emitir', { p_conversa:c.id, p_convite:convite })
+  if (error) return { enviado:false, motivo:'Não foi possível abrir o convite. Encaminhe à equipe.' }
+  if (data !== true) return { enviado:false, avaliacao_recebida:true, motivo:'A avaliação já foi recebida. Consulte verificar_progresso e aguarde a revisão da equipe.' }
+  const url = new URL('/avaliacao-whatsapp/', APP)
+  url.hash = new URLSearchParams({convite}).toString()
+  const mensagem = 'Sua avaliação de postura é grátis. Abra o botão, preencha nome e objetivo e tire as quatro fotos com o corpo inteiro, incluindo os pés. Não precisa criar conta. Depois de enviar, a equipe revisa e continua por aqui.'
+  const id = await mandarBotaoUrl(c.numero_id,token,c.telefone,mensagem,'Avaliação grátis',url.href)
+    ?? await mandarTexto(c.numero_id,token,c.telefone,`${mensagem}\n\n${url.href}`,false)
+  if (!id) return {enviado:false,motivo:'A entrega pelo WhatsApp falhou. Não confirme o envio.'}
+  await guardar(c.id,'robo',`${mensagem} [Convite individual enviado]`,id)
+  return {enviado:true,motivo:'Botão individual enviado nesta conversa. Oriente a abrir e diga uma etapa por vez. Não repita o link nem peça cadastro.'}
+}
+
 /** `extras`: mensagens que vão logo depois da resposta do robô (ex.: o código do Pix, imagens). */
 function ferramentas(c: Conversa, extras: Extra[] = [], imagens: Imagem[] = []): Ferramentas {
+  const acesso = ferramentasAcesso({
+    async consultar(email) {
+      const {data,error}=await banco.rpc('whatsapp_situacao_cadastro',{p_email:email})
+      if(error) throw new Error('Consulta de cadastro indisponível.')
+      return data
+    },
+    async reservarEnvio() {
+      const limite=daquiHoras(-1/6)
+      const agora=new Date().toISOString()
+      const {data,error}=await banco.from('whatsapp_conversas').update({ultimo_reenvio_em:agora}).eq('id',c.id)
+        .or(`ultimo_reenvio_em.is.null,ultimo_reenvio_em.lt.${limite}`).select('id').maybeSingle()
+      if(error || !data) return false
+      c.ultimo_reenvio_em=agora
+      return true
+    },
+    async gerarCadastro(nome,email,senha) {
+      // A reserva de identidade é atômica no Auth: nunca reutiliza conta existente.
+      const {data:novo,error:erroNovo}=await banco.auth.admin.createUser({email,password:senha,email_confirm:false,user_metadata:{nome,papel:'aluno'}})
+      if(erroNovo || !novo.user) return {erro:true}
+      const {data,error}=await banco.auth.admin.generateLink({type:'signup',email,password:senha,options:{data:{nome,papel:'aluno'},redirectTo:APP}})
+      if(error || !data.properties?.action_link || data.user?.id !== novo.user.id) return {criado:true,erro:true}
+      return {criado:true,link:data.properties.action_link}
+    },
+    async enviarAcesso(email,senha,link) {
+      const chave=Deno.env.get('RESEND_API_KEY')
+      if(!chave) return false
+      try {
+        const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${chave}`,'Content-Type':'application/json'},body:JSON.stringify({
+          from:Deno.env.get('EMAIL_REMETENTE') || 'FormaCerta <avisos@formacerta.app.br>',to:[email],subject:'Seu acesso ao FormaCerta',
+          html:`<p>Você solicitou uma conta de aluno pelo atendimento do FormaCerta.</p><p><a href="${escapar(link)}">Confirmar meu e-mail</a></p><p>Depois da confirmação e da liberação do cadastro, entre em ${escapar(APP)}.</p><p>Login: ${escapar(email)}<br>Senha inicial: ${escapar(senha)}</p><p>Para escolher outra senha, use Esqueci a senha no app. Não envie sua senha no WhatsApp.</p>`
+        })})
+        return r.ok
+      } catch {return false}
+    },
+    async recuperar(email) {
+      const {error}=await banco.auth.resetPasswordForEmail(email,{redirectTo:APP})
+      return !error
+    },
+  })
   return {
+    ...acesso,
+    async enviarAvaliacaoGratis() {
+      return await enviarConviteAvaliacao(c,Deno.env.get('WHATSAPP_TOKEN')!)
+    },
+    async verificarProgresso() {
+      const {data:avaliacao,error:erroAvaliacao}=await banco.from('avaliacoes_whatsapp').select('enviado_em,analise').eq('conversa_id',c.id).maybeSingle()
+      if(erroAvaliacao) return {erro:'Não foi possível conferir a avaliação agora.'}
+      const convite={fotos_recebidas:Boolean(avaliacao?.enviado_em),analise_completa:avaliacao?.analise?.completa === true}
+      if(!c.usuario_id) return {...convite,conta_verificada:false,orientacao:'Para verificar dados da conta no app, use vincular_conta e confirmar_codigo. O envio pelo convite já foi conferido nesta conversa.'}
+      const [{data:conta,error},{count,error:erroResultados}]=await Promise.all([
+        banco.rpc('whatsapp_resumo_conta',{p_usuario:c.usuario_id}),
+        banco.from('resultados').select('id',{count:'exact',head:true}).eq('aluno_id',c.usuario_id).eq('tipo','postura'),
+      ])
+      if(error || erroResultados) return {erro:'Não foi possível conferir o progresso da conta.'}
+      return {...convite,conta_verificada:true,conta,avaliacoes_posturais_salvas:count ?? 0,orientacao:'Cadastro, login e avaliação salva são etapas diferentes. Se não há avaliação recebida ou salva, ajude a concluir o envio.'}
+    },
     async verPlanos() {
       const [{ data: planos }, { data: config }] = await Promise.all([
         banco.from('planos').select('id, publico, nome, descricao, preco_mensal, preco_anual, limite_alunos, profissionais, recursos').eq('ativo', true).order('publico').order('ordem'),
@@ -425,34 +496,15 @@ async function tratarMensagem(m: MensagemRecebida) {
     .limit(30)
   const historico = ((linhas ?? []) as Turno[]).reverse()
 
-  if (recebeuEmailParaAcesso(historico)) {
-    await passarParaHumano(c, 'acesso à conta', 'A pessoa relatou dificuldade de acesso e informou o e-mail no histórico. Verifique o cadastro e continue pelo painel.')
-    const aviso = 'Recebi seu e-mail e encaminhei o problema de acesso para a equipe. Se apareceu algum aviso na tela, pode mandar o texto aqui para ajudar na verificação.'
-    const enviadoId = await mandarTexto(m.numeroId, token, m.de, aviso)
-    if (enviadoId) await guardar(c.id, 'robo', aviso, enviadoId)
-    return
-  }
-
   if (pediuAvaliacaoGratis(m.texto)) {
-    const convite = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('')
-    const { data, error } = await banco.rpc('avaliacao_whatsapp_emitir', { p_conversa: c.id, p_convite: convite })
-    if (error) console.error('Convite de avaliação indisponível', error.code)
-    if (data === true) {
-      const url = new URL('/avaliacao-whatsapp/', APP)
-      url.hash = new URLSearchParams({ convite }).toString()
-      const mensagem = 'Sua avaliação de postura é grátis. Responda às perguntas e tire as quatro fotos pelo celular, sem criar conta. Depois, nossa equipe entra em contato por aqui com o relatório em PDF.'
-      const enviadoId = await mandarBotaoUrl(m.numeroId, token, m.de, mensagem, 'Avaliação grátis', url.href)
-        ?? await mandarTexto(m.numeroId, token, m.de, `${mensagem}\n\n${url.href}`, false)
-      if (enviadoId) {
-        await guardar(c.id, 'robo', `${mensagem} [Convite individual enviado]`, enviadoId)
-        return
-      }
-    } else if (!error) {
-      const mensagem = 'Já recebemos sua avaliação. Nossa equipe vai continuar o atendimento nesta conversa.'
-      const enviadoId = await mandarTexto(m.numeroId, token, m.de, mensagem)
-      if (enviadoId) await guardar(c.id, 'robo', mensagem, enviadoId)
-      return
+    const r=await enviarConviteAvaliacao(c,token)
+    if(!r.enviado) {
+      const aviso=r.avaliacao_recebida ? 'Já recebemos sua avaliação. Nossa equipe vai continuar o atendimento nesta conversa.' : 'Não consegui abrir o convite agora. Encaminhei para a equipe te ajudar por aqui.'
+      if(!r.avaliacao_recebida) await passarParaHumano(c,'convite indisponível','Não foi possível emitir ou entregar o convite de avaliação.')
+      const id=await mandarTexto(m.numeroId,token,m.de,aviso)
+      if(id) await guardar(c.id,'robo',aviso,id)
     }
+    return
   }
 
   const textoTriagem = respostaDireta(historico) ?? respostaInicialLead(historico, c.nome)

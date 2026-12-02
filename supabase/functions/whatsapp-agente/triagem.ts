@@ -37,7 +37,7 @@ export function respostaDireta(historico: TurnoTriagem[]): string | null {
       return 'Entre em https://formacerta.app.br e toque em *Começar avaliação*. O app vai te guiar nas quatro fotos.'
     }
     if (/^(nao|nao tenho( conta)?|quero ajuda( para comecar)?|como comeco)[!.?\s]*$/.test(texto)) {
-      return 'Abra https://formacerta.app.br, toque em *Criar conta* e escolha *Aluno* se a avaliação for para você. Confirme o e-mail para continuar.'
+      return null // Pode oferecer avaliação sem cadastro ou criação assistida, conforme a intenção.
     }
   }
 
@@ -50,7 +50,7 @@ export function respostaDireta(historico: TurnoTriagem[]): string | null {
   }
 
   if (/^(?:(?:quero|gostaria de) )?fazer (?:a |minha )?avaliacao(?: postural| de postura)?(?: gratis| gratuita)?[!.?]*$/.test(texto)) {
-    return 'A primeira avaliação postural é grátis. Entre no FormaCerta e toque em *Começar avaliação*. Você já consegue entrar na sua conta?'
+    return null // A ferramenta do agente envia o botão individual, sem obrigar cadastro.
   }
 
   if (/^(?:aprendendo (?:a )?fazer|quero aprender (?:a )?fazer|como (?:fazer|faco)) (?:o )?agachamento[!.?]*$/.test(texto)) {
@@ -85,10 +85,10 @@ export function respostaInicialLead(historico: TurnoTriagem[], nome: string): st
       return [
         saudacao + ' A avaliação postural do FormaCerta é feita por fotos de frente, costas e dos dois lados. Ela ajuda a observar sua postura e acompanhar a evolução, sem substituir uma avaliação clínica.',
         '',
-        'Sua primeira avaliação é grátis. Para começar, entre em https://formacerta.app.br e escolha *Criar conta*. Quer que eu te ajude nessa etapa?',
+        'Sua primeira avaliação é grátis e pode ser feita sem cadastro. Quer que eu te envie o botão para começar?',
       ].join('\n')
     }
-    return saudacao + ' ' + ABERTURA_AVALIACAO
+    return null // O agente entrega o convite e acompanha o próximo passo.
   }
 
   const perguntaGenerica = /\b(posso (ter|saber) (mais )?informac(?:ao|oes)|quero (mais )?informac(?:ao|oes)|gostaria de (mais )?informac(?:ao|oes)|como funciona|quero saber mais|tenho interesse)\b/.test(texto)
@@ -100,7 +100,7 @@ export function respostaInicialLead(historico: TurnoTriagem[], nome: string): st
   return [
     saudacao + ' O FormaCerta ajuda você a avaliar sua postura e acompanhar sua evolução pelo celular.',
     '',
-    '🎁 Sua primeira avaliação é grátis. Comece em https://formacerta.app.br (o acesso depende da liberação do cadastro). Você quer conhecer como aluno ou personal?',
+    'Sua primeira avaliação é grátis e pode ser feita sem cadastro. Você quer começar pela avaliação ou precisa de ajuda para entrar no app https://formacerta.app.br?',
   ].join('\n')
 }
 
