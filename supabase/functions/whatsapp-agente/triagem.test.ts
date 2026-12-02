@@ -10,19 +10,13 @@ describe('triagem do WhatsApp', () => {
     expect(resposta).toContain('Olá, Joan!')
     expect(resposta).toContain('primeira avaliação é grátis')
     expect(resposta).toContain('https://formacerta.app.br')
-    expect(resposta).toContain('aluno ou personal?')
+    expect(resposta).toContain('sem cadastro')
     expect(resposta!.length).toBeLessThan(430)
   })
 
   it('orienta diretamente quem pergunta como fazer avaliação grátis', () => {
     const resposta = respostaInicialLead([entrada('Como faço minha avaliação grátis?')], 'Ana')
-    expect(resposta).toContain('Olá, Ana!')
-    expect(resposta).toContain('Você já tem conta no FormaCerta')
-    expect(resposta!.length).toBeLessThan(150)
-    const conversa = [entrada('Como faço minha avaliação grátis?'), robo(resposta!)]
-    expect(respostaDireta([...conversa, entrada('Já tenho conta')])).toContain('Começar avaliação')
-    expect(respostaDireta([...conversa, entrada('Não tenho conta')])).toContain('Criar conta')
-    expect(resposta).not.toContain('inteligência artificial')
+    expect(resposta).toBeNull() // O agente envia o convite pela ferramenta.
   })
 
   it('não pede novo cadastro quando usuário informa já ter conta', () => {
@@ -88,7 +82,7 @@ describe('continuidade do atendimento', () => {
     expect(saudacao).toContain('Como posso te ajudar hoje?')
     const conversa = [oi, robo(saudacao!)]
     expect(respostaDireta([...conversa, entrada('Aprendendo fazer agachamento')])).toContain('Ver vídeo')
-    expect(respostaDireta([...conversa, entrada('Fazer avaliação')])).toContain('Começar avaliação')
+    expect(respostaDireta([...conversa, entrada('Fazer avaliação')])).toBeNull()
     expect(respostaDireta([...conversa, entrada('Você pode mandar um vídeo que eu faço perna segunda e quarta?')])).toContain('Qual exercício')
     expect(respostaDireta([...conversa, entrada('Pode mandar um vídeo de agachamento?')])).toContain('Ver vídeo')
     expect(respostaDireta([...conversa, entrada('Quero gravar meu agachamento')])).toBeNull()

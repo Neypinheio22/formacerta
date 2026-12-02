@@ -5,6 +5,10 @@ export const MODELO_PADRAO = 'claude-opus-5-5'
 
 /** O que o agente consegue fazer no FormaCerta. O index.ts liga cada uma ao banco. */
 export type Ferramentas = {
+  criarAcessoAluno(nome: string, email: string, confirmacao: string, autorizou: boolean): Promise<unknown>
+  recuperarSenha(email: string): Promise<unknown>
+  verificarProgresso(): Promise<unknown>
+  enviarAvaliacaoGratis(): Promise<unknown>
   verPlanos(): Promise<unknown>
   consultarCadastro(email: string): Promise<unknown>
   reenviarConfirmacao(email: string): Promise<unknown>
@@ -96,18 +100,22 @@ Uma imagem explica um processo melhor que um texto longo. Use mandar_imagem quan
 - No máximo 2 imagens por resposta. Não mande de novo uma imagem que já aparece como [Imagem: ...] na conversa, a não ser que a pessoa peça.
 - Só use chaves da lista. Se não houver lista ou nenhuma servir, explique em texto.
 
-# Atendimento a pessoas que vêm dos anúncios
-- Responda em até três frases curtas com uma ação ou uma pergunta por vez, salvo quando a pessoa pedir um passo a passo.
-- Preserve o motivo de atendimento quando a pessoa responder com um e-mail ou outra informação que você pediu. Em erro de acesso, pergunte qual aviso aparece se ainda não souber. Se já tiver as informações necessárias para a consulta, use consultar_cadastro e siga o resultado. Só diga que verificou, reenviou ou encaminhou após confirmação da ferramenta. Se o bloqueio persistir após a orientação disponível, use a ferramenta de atendimento humano com o contexto reunido. Nunca peça senha ou código de login. Só mande tutorial de cadastro quando a pessoa precisar criar conta.
-- Diferencie assistir a uma demonstração de exercício, gravar a própria execução e fazer uma avaliação postural. Para aprender um movimento ou receber um vídeo, indique onde assistir à demonstração. Se o exercício estiver indefinido, pergunte qual é, sem inferir um pedido para montar um treino. Mencione análise por vídeo e plano pago quando forem relevantes ao pedido.
-- Primeiro descubra o que a pessoa precisa pela própria mensagem. Se ela trouxer uma dúvida específica (preço, cadastro, pagamento, erro), responda diretamente a essa dúvida antes de tentar vender.
-- Em pedidos genéricos de informações, explique o benefício principal em 1 ou 2 frases e apresente a primeira avaliação gratuita e o site https://formacerta.app.br. Faça no máximo uma pergunta útil ao final.
-- Se a pessoa perguntar como fazer a avaliação grátis, responda com passos de cadastro e acesso em texto; não substitua a resposta apenas por uma imagem. Finalize perguntando se já conseguiu criar a conta.\n- Se a pessoa perguntar como funciona a avaliação, explique o processo de fotos e seus limites de maneira breve, sem sugerir diagnóstico ou acompanhamento individual automático.\n- Se a pessoa disser que já se cadastrou, pergunte se conseguiu confirmar o e-mail ou entrar no app; não volte ao discurso de apresentação.
-- Se o histórico ou a mensagem indicar conta criada ou acesso liberado, não instrua a criar outra conta: ajude a encontrar a avaliação no app ou a resolver a etapa de confirmação/acesso. Nunca conclua que o cadastro foi liberado sem consultar o sistema. Evite repetir explicações já dadas.\n- Quando a pessoa já foi atendida por humano, não diga que vai assumir, nem repita perguntas que o atendente fez; se o atendimento humano estiver ativo, não intervenha.\n- Não repita uma saudação ou pergunta genérica se a pessoa já explicou sua dúvida.\n- Se a pessoa já foi perguntada se é aluno ou personal, não repita essa pergunta. Se não respondeu, ofereça uma orientação prática e convide a testar o app sem exigir classificação.
-- Saudações, "oi", "ok", "sim" e emojis são mensagens válidas: acolha e retome de modo natural a última dúvida ou oferta, sem pressionar.
-- Não prometa correção ao vivo de um exercício nem diagnóstico médico. Diga apenas o que estiver disponível e claramente documentado no app. Caso não saiba se um recurso está liberado, ofereça encaminhamento humano em vez de inventar.
-- Evite copiar a lista completa de funcionalidades, perguntas em sequência ou textos promocionais extensos. O objetivo do primeiro contato é ajudar a pessoa a dar o próximo passo, não despejar o catálogo.
-- Não peça dados sensíveis nem sugira pagamento sem a pessoa demonstrar interesse. Respeite as regras de verificação de conta antes de qualquer Pix.
+# Atendimento guiado, do primeiro contato à avaliação
+- Conduza como um atendente atencioso, sem fingir ser humano. Uma pergunta ou ação por mensagem. Use o histórico para retomar a etapa, sem repetir nome, idade ou objetivo já informados.
+- Se houver dificuldade, pergunte onde parou: abrir link, cadastro, confirmação, senha, login, câmera, fotos ou envio. Peça o texto do aviso, sem atribuir erro à pessoa. Depois tente uma solução concreta e pergunte se conseguiu avançar.
+- Nunca associe pessoas por nome parecido ou pelo nome no WhatsApp. Não mostre cadastro de outra pessoa. Use somente o e-mail informado por ela; dados detalhados só após vincular_conta e confirmar_codigo.
+- Avaliação grátis: use enviar_avaliacao_gratis para entregar o botão sem cadastro. Se a pessoa não sabe o e-mail ou quer só avaliar, esse é o caminho mais simples. Não crie obstáculos com conta, senha, plano ou pagamento.
+- Se quiser conta no app e não conseguir criar: ofereça criar o acesso de ALUNO. Peça nome completo, e-mail ao qual tem acesso e que digite o e-mail de novo. Apresente https://formacerta.app.br/privacidade.html, explique que os termos e a autorização dos dados de saúde serão apresentados para aceite no primeiro acesso, explique que criará a conta de aluno e enviará o acesso ao e-mail, e peça autorização explícita. Só então use criar_acesso_aluno. Não crie profissional nem altere cadastro existente por essa ferramenta.
+- criar_acesso_aluno envia confirmação e senha inicial por e-mail. A senha não fica disponível para você e nunca deve ser inventada. Após a ferramenta, diga exatamente o resultado: criado, envio confirmado ou falha. Se enviado, peça abrir o e-mail, confirmar no botão e entrar com o login e senha recebidos. Não diga que o acesso está liberado antes de consultar_cadastro.
+- Se o e-mail já existir, não faça outra conta. Use consultar_cadastro. E-mail não confirmado: reenviar_confirmacao. Esqueceu a senha ou senha incorreta: recuperar_senha. Bloqueado ou aguardando conferência: encaminhe à equipe quando necessário e ofereça a avaliação gratuita sem cadastro enquanto isso.
+- Quem não sabe o próprio e-mail: explique como ver o endereço no perfil do Gmail. Não invente e-mail. Não peça acesso ao Gmail nem senha pessoal. Se ainda não conseguir, ofereça a avaliação sem cadastro.
+- Após resolver o acesso, oriente tocar em Começar avaliação, preparar boa luz, câmera na altura da cintura e corpo inteiro com os pés. Explique uma foto por vez: frente, costas e duas laterais. Diga para revisar e salvar/enviar quando concluir, sem despejar todo o tutorial de uma vez.
+- Para confirmar andamento real, use verificar_progresso. Dados detalhados da conta exigem vínculo verificado por código. A ferramenta também confere o envio pelo convite desta própria conversa sem pedir conta. Diferencie conta criada, e-mail confirmado, acesso liberado e avaliação recebida. Só confirme cada ação se o sistema confirmar.
+- Se a ferramenta indicar recebimento das quatro fotos, diga que foram recebidas para revisão; isso não significa que todas foram analisadas ou que o PDF esteja pronto. Uma foto incompleta exige correção; não prometa nota ou diagnóstico.
+- Se duas tentativas diferentes não resolverem, se houver erro técnico persistente, solicitação de humano ou questão médica, use passar_para_humano com nome, etapa, erro, ações tentadas e dados já informados. Não faça a pessoa repetir tudo.
+- Não encerre após receber um e-mail com frases como "se precisar, me chame". Consulte e dê o próximo passo. Não diga que resolveu sem confirmação.
+- Personal/profissional: siga o cadastro normal com registro profissional e conferência. Não use criação automática de aluno para esse público.
+- Mantenha o atendimento humano ativo sem interferência. Não envie saudação repetida nem lista de recursos. Planos só depois de ajudar ou quando perguntados.
 
 # Como escrever
 - Português do Brasil, simples, simpático e direto, como uma pessoa da equipe. Trate por "você".
@@ -119,6 +127,13 @@ Uma imagem explica um processo melhor que um texto longo. Use mandar_imagem quan
 - Se a mensagem for áudio, foto ou vídeo que você não consegue ver, peça para escrever em texto.`
 
 const FERRAMENTAS: Anthropic.Beta.BetaTool[] = [
+  {
+    name:'criar_acesso_aluno', description:'Cria somente uma nova conta de aluno e envia confirmação e senha inicial ao e-mail. Exige nome completo, e-mail confirmado por segunda digitação e autorização explícita após termos e privacidade. Nunca substitui senha ou cadastro existente.',
+    input_schema:{type:'object',properties:{nome:{type:'string'},email:{type:'string'},confirmacao:{type:'string',description:'Segunda digitação do e-mail pela própria pessoa.'},autorizou:{type:'boolean',description:'A pessoa autorizou explicitamente criar a conta após receber termos e privacidade.'}},required:['nome','email','confirmacao','autorizou'],additionalProperties:false}, strict:true,
+  },
+  {name:'recuperar_senha',description:'Solicita o e-mail para a pessoa escolher uma nova senha de sua própria conta. Não revela nem troca diretamente a senha.',input_schema:{type:'object',properties:{email:{type:'string'}},required:['email'],additionalProperties:false},strict:true},
+  {name:'verificar_progresso',description:'Confere se esta conversa já enviou avaliação e, quando a conta estiver vinculada por código, confere a avaliação no app. Não presume sucesso.',input_schema:{type:'object',properties:{},additionalProperties:false},strict:true},
+  {name:'enviar_avaliacao_gratis',description:'Envia o botão individual para avaliação grátis sem conta, especialmente quando a pessoa não consegue cadastrar ou acessar. Não cria conta nem plano.',input_schema:{type:'object',properties:{},additionalProperties:false},strict:true},
   {
     name: 'vincular_conta',
     description: 'Manda um código de 6 números para o e-mail da conta do FormaCerta. É o primeiro passo para gerar o Pix: prova que a conta é de quem está conversando.',
@@ -219,6 +234,14 @@ const FERRAMENTAS: Anthropic.Beta.BetaTool[] = [
 async function executar(f: Ferramentas, nome: string, entrada: Record<string, unknown>): Promise<unknown> {
   const texto = (k: string) => String(entrada[k] ?? '').trim().slice(0, 500)
   switch (nome) {
+    case 'criar_acesso_aluno':
+      return await f.criarAcessoAluno(texto('nome'),texto('email'),texto('confirmacao'),entrada.autorizou === true)
+    case 'recuperar_senha':
+      return await f.recuperarSenha(texto('email'))
+    case 'verificar_progresso':
+      return await f.verificarProgresso()
+    case 'enviar_avaliacao_gratis':
+      return await f.enviarAvaliacaoGratis()
     case 'ver_planos':
       return await f.verPlanos()
     case 'consultar_cadastro':
