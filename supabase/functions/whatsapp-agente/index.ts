@@ -18,7 +18,7 @@
 // Também é chamada a cada 5 minutos pelo pg_cron com {"tarefa": "lembretes"}:
 // manda as mensagens agendadas pelo administrador, os lembretes de 24 horas e 3 dias
 // e avisa quando um Pix gerado aqui foi pago (e move a conversa para "Fechou" no funil).
-import { ferramentasAcesso } from './acesso.ts'
+import { cadastroAutorizadoNoHistorico, ferramentasAcesso } from './acesso.ts'
 import Anthropic from 'npm:@anthropic-ai/sdk@1.4.0'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { escreverLembrete, MODELO_PADRAO, responder, type Ferramentas, type Turno } from './agente.ts'
@@ -261,7 +261,7 @@ async function enviarConviteAvaliacao(c: Conversa, token: string) {
 }
 
 /** `extras`: mensagens que vão logo depois da resposta do robô (ex.: o código do Pix, imagens). */
-function ferramentas(c: Conversa, extras: Extra[] = [], imagens: Imagem[] = []): Ferramentas {
+function ferramentas(c: Conversa, extras: Extra[] = [], imagens: Imagem[] = [], historico: Turno[] = []): Ferramentas {
   const acesso = ferramentasAcesso({
     async consultar(email) {
       const {data,error}=await banco.rpc('whatsapp_situacao_cadastro',{p_email:email})
@@ -303,6 +303,10 @@ function ferramentas(c: Conversa, extras: Extra[] = [], imagens: Imagem[] = []):
   })
   return {
     ...acesso,
+    async criarAcessoAluno(nome,email,confirmacao,autorizou) {
+      if(!cadastroAutorizadoNoHistorico(historico,nome,email)) return {criado:false,motivo:'Ainda falta registrar nome completo, duas mensagens com o e-mail e a autorização explícita após explicar a criação da conta e enviar a política de privacidade. Peça a informação que falta, uma de cada vez.'}
+      return await acesso.criarAcessoAluno(nome,email,confirmacao,autorizou)
+    },
     async enviarAvaliacaoGratis() {
       return await enviarConviteAvaliacao(c,Deno.env.get('WHATSAPP_TOKEN')!)
     },
@@ -368,10 +372,12 @@ function ferramentas(c: Conversa, extras: Extra[] = [], imagens: Imagem[] = []):
       c.codigo_expira_em = new Date(agora.getTime() + CODIGO_MINUTOS * 60_000).toISOString()
       c.codigo_enviado_em = agora.toISOString()
       c.codigo_tentativas = 0
-      await banco
+      const {error:erroCodigo} = await banco
         .from('whatsapp_conversas')
-        .update({ codigo_hash: c.codigo_hash, codigo_email: c.codigo_email, codigo_expira_em: c.codigo_expira_em, codigo_enviado_em: c.codigo_enviado_em, codigo_tentativas: 0 })
+        .update({ usuario_id:null, codigo_hash: c.codigo_hash, codigo_email: c.codigo_email, codigo_expira_em: c.codigo_expira_em, codigo_enviado_em: c.codigo_enviado_em, codigo_tentativas: 0 })
         .eq('id', c.id)
+      c.usuario_id=null
+      if(erroCodigo) { c.codigo_hash=null; return {enviado:false,motivo:'Não foi possível registrar a verificação. Tente novamente ou encaminhe à equipe.'} }
       if (!(await mandarCodigoPorEmail(c.codigo_email, codigo))) return { enviado: false, motivo: 'Não consegui mandar o e-mail agora. Passe para humano.' }
       return { enviado: true, remetente: 'avisos@formacerta.app.br', vale_minutos: CODIGO_MINUTOS }
     },
@@ -387,12 +393,12 @@ function ferramentas(c: Conversa, extras: Extra[] = [], imagens: Imagem[] = []):
       }
       const { data: conta } = await banco.rpc('whatsapp_conta_por_email', { p_email: c.codigo_email })
       if (!conta?.existe) return { ok: false, motivo: 'Conta não encontrada.' }
-      c.usuario_id = String(conta.id)
-      c.codigo_hash = null
-      await banco
-        .from('whatsapp_conversas')
-        .update({ usuario_id: c.usuario_id, codigo_hash: null, codigo_expira_em: null, codigo_tentativas: 0 })
-        .eq('id', c.id)
+      const {data:vinculo,error:erroVinculo}=await banco.from('whatsapp_conversas')
+        .update({usuario_id:String(conta.id),codigo_hash:null,codigo_expira_em:null,codigo_tentativas:0})
+        .eq('id',c.id).eq('codigo_hash',c.codigo_hash).select('id').maybeSingle()
+      if(erroVinculo || !vinculo) return {ok:false,motivo:'Não foi possível confirmar o vínculo, ou o código já foi substituído. Solicite outro código.'}
+      c.usuario_id=String(conta.id)
+      c.codigo_hash=null
       const { data: resumo } = await banco.rpc('whatsapp_resumo_conta', { p_usuario: c.usuario_id })
       return { ok: true, conta: resumo }
     },
@@ -520,7 +526,7 @@ async function tratarMensagem(m: MensagemRecebida) {
     const cliente = new Anthropic({ apiKey: Deno.env.get('ANTHROPIC_API_KEY') })
     const [imagens, conta] = await Promise.all([carregarImagens(), contextoDaConta(c)])
     const contexto = [conta, listaDeImagens(imagens), orientacaoContraRepeticao(historico)].filter(Boolean).join('\n')
-    const r = await responder(cliente, Deno.env.get('AGENTE_MODELO') || MODELO_PADRAO, historico, c.nome, ferramentas(c, extras, imagens), contexto)
+    const r = await responder(cliente, Deno.env.get('AGENTE_MODELO') || MODELO_PADRAO, historico, c.nome, ferramentas(c, extras, imagens, historico), contexto)
     resposta = r.texto
     if (!resposta && !r.passouParaHumano) {
       await passarParaHumano(c, 'robô sem resposta', `Última mensagem: ${texto.slice(0, 300)}`)

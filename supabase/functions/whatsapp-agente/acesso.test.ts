@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { dadosCadastroValidos, ferramentasAcesso, senhaInicial, type DependenciasAcesso } from './acesso'
+import { cadastroAutorizadoNoHistorico, dadosCadastroValidos, ferramentasAcesso, senhaInicial, type DependenciasAcesso } from './acesso'
 
 function deps(): DependenciasAcesso {
   return {consultar:vi.fn().mockResolvedValue({existe:false}),reservarEnvio:vi.fn().mockResolvedValue(true),gerarCadastro:vi.fn().mockResolvedValue({criado:true,link:'https://auth.example/segredo'}),enviarAcesso:vi.fn().mockResolvedValue(true),recuperar:vi.fn().mockResolvedValue(true)}
@@ -47,5 +47,33 @@ describe('acesso assistido pelo WhatsApp',()=>{
   })
   it('gera senhas diferentes com entropia e tipos de caracteres',()=>{
     const a=senhaInicial(),b=senhaInicial();expect(a).not.toBe(b);expect(a.length).toBeGreaterThan(30);expect(a).toMatch(/[A-Z]/);expect(a).toMatch(/[a-z]/);expect(a).toMatch(/\d/);expect(a).toMatch(/@/)
+  })
+})
+
+
+describe('autorização conferida nas mensagens reais',()=>{
+  const nome='Natália Novaes Torres', email='aluna@example.com'
+  const historico=[
+    {autor:'entrada',texto:nome},
+    {autor:'entrada',texto:email},
+    {autor:'robo',texto:'Digite o e-mail novamente.'},
+    {autor:'entrada',texto:email},
+    {autor:'robo',texto:'Posso criar sua conta de aluno? Política: https://formacerta.app.br/privacidade.html'},
+    {autor:'entrada',texto:'Sim, pode criar'},
+  ]
+  it('aceita nome, duas digitações e concordância após a explicação',()=>{
+    expect(cadastroAutorizadoNoHistorico(historico,nome,email)).toBe(true)
+  })
+  it('recusa apenas os dados ou a autorização inventados pelo modelo',()=>{
+    expect(cadastroAutorizadoNoHistorico(historico.slice(0,-1),nome,email)).toBe(false)
+    expect(cadastroAutorizadoNoHistorico(historico,'Outra pessoa',email)).toBe(false)
+    expect(cadastroAutorizadoNoHistorico(historico,nome,'outra@example.com')).toBe(false)
+  })
+  it('exige duas mensagens da pessoa, não duas repetições pelo robô',()=>{
+    expect(cadastroAutorizadoNoHistorico(historico.filter((_,i)=>i!==3),nome,email)).toBe(false)
+  })
+  it('não aceita negativa nem concordância sem explicar a criação',()=>{
+    expect(cadastroAutorizadoNoHistorico([...historico.slice(0,-1),{autor:'entrada',texto:'Sim, mas ainda não quero criar'}],nome,email)).toBe(false)
+    expect(cadastroAutorizadoNoHistorico(historico.filter((_,i)=>i!==4),nome,email)).toBe(false)
   })
 })

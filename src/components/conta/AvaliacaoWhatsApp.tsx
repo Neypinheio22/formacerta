@@ -25,10 +25,10 @@ async function analisarFotos(a: Avaliacao, ativo = () => true): Promise<ViewResu
   return views
 }
 
-async function guardarAnalise(a: Avaliacao, views: ViewResult[], conclusao: string) {
+async function guardarAnalise(a: Avaliacao, views: ViewResult[], conclusao: string | null) {
   const completa = analiseCompleta(views)
   const resumo = { completa, score: completa ? computeScore(views.flatMap((v) => v.findings)) : null, views: views.map(({ view, landmarks, findings }) => ({ view, landmarks, findings })) }
-  const { data, error } = await supabase.rpc('avaliacao_whatsapp_revisar', { p_conversa: a.conversa_id, p_analise: resumo, p_conclusao: conclusao.trim() })
+  const { data, error } = await supabase.rpc('avaliacao_whatsapp_revisar', { p_conversa: a.conversa_id, p_analise: resumo, p_conclusao: conclusao === null ? null : conclusao.trim() })
   if (error || !data) throw new Error('Não foi possível guardar a avaliação na ficha. Tente novamente.')
 }
 
@@ -74,7 +74,7 @@ export function AvaliacaoWhatsApp({ conversaId, fichaId, recebida = false }: { c
           const views = await analisarFotos(a, () => ativo)
           if (!ativo) return
           setAnalise(views)
-          await guardarAnalise(a, views, a.conclusao ?? '')
+          await guardarAnalise(a, views, null)
           if (!analiseCompleta(views)) setErro(avisoFotos(views))
         }
         else if (recebida) setErro('A avaliação não apareceu nesta consulta. Toque em tentar novamente.')
