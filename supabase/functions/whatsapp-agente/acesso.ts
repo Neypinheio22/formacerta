@@ -42,3 +42,19 @@ export function ferramentasAcesso(d: DependenciasAcesso) {
     },
   }
 }
+
+/** Confere a autorização nas mensagens reais, além dos parâmetros enviados pelo modelo. */
+export function cadastroAutorizadoNoHistorico(historico: {autor: string; texto: string}[], nome: string, email: string) {
+  const normalizar=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
+  const ultimo=historico.at(-1)
+  if(ultimo?.autor !== 'entrada') return false
+  const resposta=normalizar(ultimo.texto)
+  if(!/^(sim\b|autorizo\b|pode (criar|fazer)\b|concordo\b)/.test(resposta) || /\b(nao|depois|ainda)\b/.test(resposta)) return false
+  const entradas=historico.filter(t=>t.autor==='entrada')
+  const emailExato=email.trim().toLowerCase()
+  const digitacoes=entradas.filter(t=>(t.texto.toLowerCase().match(/[^\s<>"'(),;:]+@[^\s<>"'(),;:]+\.[a-z]{2,}/g)??[]).some(e=>e === emailExato)).length
+  if(digitacoes<2 || !entradas.some(t=>normalizar(t.texto).includes(normalizar(nome)))) return false
+  const indice=historico.length-1
+  const pergunta=historico.slice(0,indice).filter(t=>t.autor==='robo').slice(-3).map(t=>normalizar(t.texto)).join(' ')
+  return pergunta.includes('formacerta.app.br/privacidade.html') && /\bcriar\b/.test(pergunta) && /\b(conta|cadastro)\b/.test(pergunta)
+}
