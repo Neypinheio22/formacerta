@@ -7,8 +7,8 @@ import { contato, registroCompleto, type Profissional } from './profissional'
 
 export type Imagem = { image: string; width: number; height: number; legenda?: string }
 
-/** Quem manda o relatório: o personal (com logo, nome e CREF) ou o próprio aluno (só os dados dele). */
-export type ModoRelatorio = 'personal' | 'aluno'
+/** Relatório assinado, do próprio aluno ou preliminar da equipe sem dados profissionais. */
+export type ModoRelatorio = 'personal' | 'aluno' | 'preliminar'
 
 export type DadosRelatorio = {
   modo: ModoRelatorio
@@ -96,11 +96,12 @@ export async function gerarPdf(dados: DadosRelatorio): Promise<Blob> {
   }
 
   // Faixa da marca FormaCerta no topo da primeira página.
-  faixaMarca(doc)
+  faixaMarca(doc, dados.modo === 'preliminar' ? 'Avaliação preliminar de postura' : undefined)
   y = ALTURA_FAIXA + 8
 
   const p = d.profissional
   const doPersonal = d.modo === 'personal'
+  const preliminar = d.modo === 'preliminar'
 
   // Cabeçalho: logo e dados do profissional (só no relatório do personal).
   if (doPersonal) {
@@ -135,7 +136,7 @@ export async function gerarPdf(dados: DadosRelatorio): Promise<Blob> {
 
   fonte(16, 'bold')
   cor(TEXTO)
-  doc.text(doPersonal ? 'Relatório de avaliação' : 'Relatório do aluno', M, y)
+  doc.text(preliminar ? 'Relatório preliminar de postura' : doPersonal ? 'Relatório de avaliação' : 'Relatório do aluno', M, y)
   y += 7
   fonte(11)
   doc.text(`Avaliado: ${d.avaliado || '—'}`, M, y)
@@ -144,7 +145,9 @@ export async function gerarPdf(dados: DadosRelatorio): Promise<Blob> {
   if (!doPersonal) {
     fonte(9.5, 'italic')
     cor(CINZA)
-    paragrafo('Relatório gerado pelo próprio aluno no FormaCerta, para ser analisado por um profissional qualificado (educação física, fisioterapia ou medicina).')
+    paragrafo(preliminar
+      ? 'Avaliação preliminar emitida pela equipe FormaCerta a partir das fotos recebidas, sem assinatura profissional.'
+      : 'Relatório gerado pelo próprio aluno no FormaCerta, para ser analisado por um profissional qualificado (educação física, fisioterapia ou medicina).')
     y += 4
   }
 
@@ -250,7 +253,7 @@ export async function gerarPdf(dados: DadosRelatorio): Promise<Blob> {
     garantir(16)
     fonte(12, 'bold')
     cor(TEXTO)
-    paragrafo(doPersonal ? 'Conclusão e conduta' : 'Observações do aluno')
+    paragrafo(preliminar ? 'Observações da avaliação' : doPersonal ? 'Conclusão e conduta' : 'Observações do aluno')
     y += 1
     fonte(10)
     paragrafo(d.conclusao)
@@ -258,7 +261,7 @@ export async function gerarPdf(dados: DadosRelatorio): Promise<Blob> {
   }
 
   // Assinatura do profissional, ou espaço para o profissional que vai analisar o relatório do aluno.
-  if (!doPersonal) {
+  if (d.modo === 'aluno') {
     garantir(40)
     y += 4
     fonte(10, 'bold')
@@ -274,20 +277,22 @@ export async function gerarPdf(dados: DadosRelatorio): Promise<Blob> {
       doc.line(M, y, A4.w - M, y)
     }
   }
-  garantir(28)
-  y += 14
-  doc.setDrawColor(CINZA[0], CINZA[1], CINZA[2])
-  doc.setLineWidth(0.3)
-  doc.line(A4.w / 2 - 40, y, A4.w / 2 + 40, y)
-  y += 5
-  fonte(10, 'bold')
-  cor(TEXTO)
-  doc.text(doPersonal ? p.nome || 'Profissional' : 'Profissional responsável e registro', A4.w / 2, y, { align: 'center' })
-  if (doPersonal && p.registro.trim()) {
+  if (!preliminar) {
+    garantir(28)
+    y += 14
+    doc.setDrawColor(CINZA[0], CINZA[1], CINZA[2])
+    doc.setLineWidth(0.3)
+    doc.line(A4.w / 2 - 40, y, A4.w / 2 + 40, y)
     y += 5
-    fonte(9)
-    cor(CINZA)
-    doc.text(registroCompleto(p), A4.w / 2, y, { align: 'center' })
+    fonte(10, 'bold')
+    cor(TEXTO)
+    doc.text(doPersonal ? p.nome || 'Profissional' : 'Profissional responsável e registro', A4.w / 2, y, { align: 'center' })
+    if (doPersonal && p.registro.trim()) {
+      y += 5
+      fonte(9)
+      cor(CINZA)
+      doc.text(registroCompleto(p), A4.w / 2, y, { align: 'center' })
+    }
   }
 
   // Rodapé em todas as páginas.
