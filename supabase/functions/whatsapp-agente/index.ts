@@ -22,7 +22,7 @@ import { cadastroAutorizadoNoHistorico, ferramentasAcesso } from './acesso.ts'
 import Anthropic from 'npm:@anthropic-ai/sdk@1.4.0'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { escreverLembrete, MODELO_PADRAO, responder, type Ferramentas, type Turno } from './agente.ts'
-import { deveEncaminharAudio, orientacaoContraRepeticao, pediuAvaliacaoGratis, respostaDireta, respostaInicialLead } from './triagem.ts'
+import { deveEncaminharMidia, falhaTecnicaRepetida, orientacaoContraRepeticao, pediuAvaliacaoGratis, respostaDireta, respostaInicialLead } from './triagem.ts'
 import { baixarAudioMeta } from './audio.ts'
 import { assinaturaValida, lerAviso, mandarBotaoUrl, mandarDocumento, mandarImagem, mandarModelo, mandarTexto, marcarLidaDigitando, type EcoDoCelular, type MensagemRecebida } from './whatsapp.ts'
 
@@ -477,10 +477,13 @@ async function tratarMensagem(m: MensagemRecebida) {
   const { data: agora } = await banco.from('whatsapp_conversas').select('atendimento').eq('id', c.id).single()
   if (agora?.atendimento === 'humano') return
 
-  // Não fingir que ouvimos áudios. Preserva a mensagem no histórico e pede atendimento humano.
-  if (deveEncaminharAudio(m.tipo, m.texto)) {
-    await passarParaHumano(c, 'áudio sem transcrição', 'A pessoa enviou um áudio. O atendimento automático não consegue ouvi-lo; verificar a mensagem original no WhatsApp.')
-    const aviso = 'Recebi seu áudio! 😊 Aqui ainda não consigo ouvi-lo. Encaminhei para a equipe do FormaCerta. Se preferir, também pode escrever sua dúvida por aqui.'
+  // Não inventar leitura de mídia: interrompe a repetição e pede atendimento humano.
+  if (deveEncaminharMidia(m.tipo, m.texto)) {
+    const audio = m.tipo === 'audio'
+    await passarParaHumano(c, audio ? 'áudio sem transcrição' : 'mídia para conferir', `A pessoa enviou ${ROTULO_TIPO[m.tipo] ?? 'uma mídia'}. Conferir o conteúdo original e a etapa do atendimento; não pedir reenvio sem verificar.`)
+    const aviso = audio
+      ? 'Recebi seu áudio e encaminhei para a equipe conferir. Você pode aguardar por aqui; não precisa reenviar.'
+      : 'Recebi seu arquivo e encaminhei para a equipe conferir e te ajudar no próximo passo. Você pode aguardar por aqui; não precisa reenviar.'
     const enviadoId = await mandarTexto(m.numeroId, token, m.de, aviso)
     if (enviadoId) await guardar(c.id, 'robo', aviso, enviadoId)
     return
@@ -501,6 +504,14 @@ async function tratarMensagem(m: MensagemRecebida) {
     .order('id', { ascending: false })
     .limit(30)
   const historico = ((linhas ?? []) as Turno[]).reverse()
+
+  if (falhaTecnicaRepetida(historico)) {
+    await passarParaHumano(c, 'dificuldade técnica persistente', historico.slice(-6).map((t) => `${t.autor}: ${t.texto}`).join('\n').slice(0, 2000))
+    const aviso = 'Como as tentativas não resolveram, encaminhei a dificuldade para a equipe continuar daqui. Não precisa repetir as informações que já enviou.'
+    const id = await mandarTexto(m.numeroId, token, m.de, aviso)
+    if (id) await guardar(c.id, 'robo', aviso, id)
+    return
+  }
 
   if (pediuAvaliacaoGratis(m.texto)) {
     const r=await enviarConviteAvaliacao(c,token)

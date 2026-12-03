@@ -32,6 +32,18 @@ export function respostaDireta(historico: TurnoTriagem[]): string | null {
 
   const texto = normalizar(ultimo.texto)
   const anterior = historico.at(-2)
+  if (/^o que o formacerta analisa no meu treino[?.!\s]*$/.test(texto)) {
+    return 'O FormaCerta ajuda a avaliar sua postura por fotos e conferir a execução de movimentos como o agachamento por vídeo. Você quer melhorar a execução de um exercício ou precisa de um treino montado?'
+  }
+
+  const pedidoDeTreino = /^(?:(?:eu )?(?:quero|preciso de|gostaria de|com) (?:um |uma )?)?treino(?:s)?(?: (?:montado por um personal|personalizado|de gluteos?|d gluteo|para mim))?[!.?\s]*$/.test(texto)
+  if (pedidoDeTreino) {
+    const entradas = historico.filter((t) => t.autor === 'entrada').map((t) => normalizar(t.texto)).join('\n')
+    const informouLocal = /\b(?:trein\w*|malh\w*)\b[^\n]{0,25}\b(?:em casa|(?:na|em) academia)\b/.test(entradas)
+    if (informouLocal) return null // Continua com o objetivo e o serviço; não repete a pergunta de local.
+    return 'Um personal pode montar sua rotina para acompanhar no FormaCerta, com vídeos e registro de cargas. A montagem do treino é contratada à parte do PRO. Você treina em casa ou na academia?'
+  }
+
   if (anterior?.autor === 'robo' && anterior.texto.endsWith(ABERTURA_AVALIACAO)) {
     if (/^(sim|ja tenho( conta)?|tenho( conta)?|ja fiz (o )?cadastro)[!.\s]*$/.test(texto)) {
       return 'Entre em https://formacerta.app.br e toque em *Começar avaliação*. O app vai te guiar nas quatro fotos.'
@@ -100,13 +112,27 @@ export function respostaInicialLead(historico: TurnoTriagem[], nome: string): st
   return [
     saudacao + ' O FormaCerta ajuda você a avaliar sua postura e acompanhar sua evolução pelo celular.',
     '',
-    'Sua primeira avaliação é grátis e pode ser feita sem cadastro. Você quer começar pela avaliação ou precisa de ajuda para entrar no app https://formacerta.app.br?',
+    'Sua primeira avaliação é grátis e sem cadastro. Quer que eu envie o botão para começar?',
   ].join('\n')
 }
 
 /** Áudio sem transcrição não pode ser interpretado pela IA; encaminhar a uma pessoa. */
 export function deveEncaminharAudio(tipo: string, texto: string): boolean {
   return tipo === 'audio' && !texto.trim()
+}
+
+/** A função atual só interpreta texto: a equipe precisa conferir mídias recebidas. */
+export function deveEncaminharMidia(tipo: string, texto: string): boolean {
+  return deveEncaminharAudio(tipo, texto) || (['image', 'video', 'document'].includes(tipo) && !texto.trim())
+}
+
+/** Duas falhas explícitas após orientações técnicas: parar o ciclo e chamar a equipe. */
+export function falhaTecnicaRepetida(historico: TurnoTriagem[]): boolean {
+  const ultimaHumana = historico.findLastIndex((t) => t.autor === 'humano')
+  const recentes = historico.slice(Math.max(ultimaHumana + 1, historico.length - 6))
+  const falhou = (t: TurnoTriagem) => t.autor === 'entrada' && /^(?:(?:ainda|continua|continuo|mesmo assim) )?(?:nao abre|nao abriu|nao consigo (?:abrir|entrar|acessar)|nao funcionou|deu (?:o mesmo )?erro)[!.?\s]*$/.test(normalizar(t.texto))
+  if (!recentes.length || !falhou(recentes[recentes.length - 1])) return false
+  return recentes.filter((t, i) => falhou(t) && recentes[i - 1]?.autor === 'robo' && /\b(botao|link|navegador|chrome|safari|camera|senha|e-?mail|entrar|acesso)\b/.test(normalizar(recentes[i - 1].texto))).length >= 2
 }
 
 /** Evita insistência na mesma pergunta quando a pessoa não informa o perfil. */
