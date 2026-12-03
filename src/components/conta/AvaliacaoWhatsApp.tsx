@@ -44,6 +44,8 @@ export function AvaliacaoWhatsApp({ conversaId, fichaId, recebida = false }: { c
   const [conclusao, setConclusao] = useState('')
   const [gerando, setGerando] = useState(false)
   const [pdfPronto, setPdfPronto] = useState<Blob | null>(null)
+  const [profissional] = useState(carregarProfissional)
+  const doPersonal = perfilPreenchido(profissional)
 
   const [carregando, setCarregando] = useState(true)
   const [tentativa, setTentativa] = useState(0)
@@ -120,12 +122,7 @@ export function AvaliacaoWhatsApp({ conversaId, fichaId, recebida = false }: { c
   }
 
   async function baixar() {
-    if (!avaliacao || gerando || !conclusao.trim() || !analise || !analiseCompleta(analise)) return
-    const profissional = carregarProfissional()
-    if (!perfilPreenchido(profissional) || !profissional.registro.trim()) {
-      setErro('Preencha o perfil e o registro do profissional na área de Relatórios antes de gerar o PDF.')
-      return
-    }
+    if (!avaliacao || gerando || (doPersonal && !conclusao.trim()) || !analise || !analiseCompleta(analise)) return
     setGerando(true)
     setErro('')
     try {
@@ -135,12 +132,12 @@ export function AvaliacaoWhatsApp({ conversaId, fichaId, recebida = false }: { c
       if (svgs.length !== 4) throw new Error('As quatro fotos analisadas precisam estar disponíveis.')
       const fotosMarcadas = await Promise.all(svgs.map(async (svg, i) => ({ ...await svgParaImagem(svg), legenda: VIEWS.find((v) => v.id === avaliacao.fotos[i].view)?.label })))
       const pdf = await gerarPdf({
-        modo: 'personal',
+        modo: doPersonal ? 'personal' : 'preliminar',
         profissional,
         avaliado: avaliacao.nome,
         data: avaliacao.enviado_em,
         conclusao: conclusao.trim(),
-        secoes: [{ ...secaoWhatsApp(avaliacao.conversa_id, avaliacao.enviado_em, views), fotos: fotosMarcadas }],
+        secoes: [{ ...secaoWhatsApp(avaliacao.conversa_id, avaliacao.enviado_em, views, !doPersonal), fotos: fotosMarcadas }],
       })
       setPdfPronto(pdf)
       baixarPdf(pdf, nomeArquivo(avaliacao.nome, new Date(avaliacao.enviado_em)))
@@ -160,7 +157,7 @@ export function AvaliacaoWhatsApp({ conversaId, fichaId, recebida = false }: { c
     <section className="cartao avaliacao-whatsapp-detalhes" aria-label="Avaliação de postura recebida">
       <h3>Avaliação de postura recebida</h3>
       <p>{avaliacao.nome} · {avaliacao.objetivo}</p>
-      <p className="dica-sec">Fotos vinculadas à ficha da aluna em Alunos. A conclusão fica salva na ficha ao gerar o PDF.</p>
+      <p className="dica-sec">Fotos vinculadas à ficha em Alunos. As observações ficam salvas na ficha ao gerar o PDF.</p>
       <div className="avaliacao-whatsapp-fotos" ref={fotosRef}>
         {avaliacao.fotos.map((foto) => {
           const pontos = analise?.find((v) => v.view === foto.view)?.landmarks
@@ -192,14 +189,15 @@ export function AvaliacaoWhatsApp({ conversaId, fichaId, recebida = false }: { c
             <p>{achado.detail}</p>
           </div>)}
         </section>)}
-        <p className="dica-sec">Confira os achados com as fotos antes de escrever a conclusão profissional.</p>
+        <p className="dica-sec">Confira os achados com as fotos antes de registrar suas observações.</p>
       </div>}
       <p className="dica-sec">A avaliação é calculada como no fluxo normal do app. Revise as marcações e os achados antes de concluir.</p>
-      <label className="campo">Conclusão do profissional
+      {!doPersonal && <p className="dica-sec">Você pode baixar e compartilhar a avaliação preliminar sem preencher dados profissionais.</p>}
+      <label className="campo">{doPersonal ? 'Conclusão do profissional' : 'Observações da avaliação (opcional)'}
         <textarea value={conclusao} onChange={(e) => setConclusao(e.target.value)} rows={3} maxLength={2000} />
       </label>
       {erro && <p role="alert" className="mensagem erro">{erro}</p>}
-      <button className="botao-sec" onClick={() => void baixar()} disabled={gerando || analisando || !conclusao.trim() || !analise || !analiseCompleta(analise)}>
+      <button className="botao-sec" onClick={() => void baixar()} disabled={gerando || analisando || (doPersonal && !conclusao.trim()) || !analise || !analiseCompleta(analise)}>
         {gerando ? 'Preparando PDF…' : 'Baixar relatório em PDF'}
       </button>
       {pdfPronto && <button className="botao" onClick={() => void compartilharPdf(pdfPronto, nomeArquivo(avaliacao.nome, new Date(avaliacao.enviado_em)), 'Avaliação FormaCerta').catch(() => setErro('Não foi possível compartilhar. Use o PDF baixado.'))}>Compartilhar PDF pelo WhatsApp</button>}
