@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deveEncaminharAudio, orientacaoContraRepeticao, pediuAvaliacaoGratis, recebeuEmailParaAcesso, respostaDireta, respostaInicialLead, type TurnoTriagem } from './triagem'
+import { deveEncaminharAudio, deveEncaminharMidia, falhaTecnicaRepetida, orientacaoContraRepeticao, pediuAvaliacaoGratis, recebeuEmailParaAcesso, respostaDireta, respostaInicialLead, type TurnoTriagem } from './triagem'
 
 const entrada = (texto: string): TurnoTriagem => ({ autor: 'entrada', texto })
 const robo = (texto: string): TurnoTriagem => ({ autor: 'robo', texto })
@@ -9,7 +9,7 @@ describe('triagem do WhatsApp', () => {
     const resposta = respostaInicialLead([entrada('Olá! Posso ter mais informações sobre isso?')], 'Joan Pereira')
     expect(resposta).toContain('Olá, Joan!')
     expect(resposta).toContain('primeira avaliação é grátis')
-    expect(resposta).toContain('https://formacerta.app.br')
+    expect(resposta).toContain('envie o botão')
     expect(resposta).toContain('sem cadastro')
     expect(resposta!.length).toBeLessThan(430)
   })
@@ -49,10 +49,53 @@ describe('triagem do WhatsApp', () => {
     expect(deveEncaminharAudio('text', '')).toBe(false)
   })
 
+  it('encaminha fotos, vídeos e documentos não interpretados sem prender a pessoa em perguntas', () => {
+    for (const tipo of ['audio', 'image', 'video', 'document']) expect(deveEncaminharMidia(tipo, '')).toBe(true)
+    expect(deveEncaminharMidia('text', 'Não abre')).toBe(false)
+    expect(deveEncaminharMidia('audio', 'Áudio transcrito')).toBe(false)
+    expect(deveEncaminharMidia('sticker', '')).toBe(false)
+  })
+
+  it('chama a equipe após duas tentativas técnicas que não resolveram', () => {
+    const h = [robo('Abra o botão da avaliação.'), entrada('Não abre'), robo('Abra o link no Chrome.'), entrada('Ainda não abre')]
+    expect(falhaTecnicaRepetida(h)).toBe(true)
+    expect(falhaTecnicaRepetida(h.slice(0, 2))).toBe(false)
+    expect(falhaTecnicaRepetida([...h, entrada('Consegui abrir')])).toBe(false)
+    expect(falhaTecnicaRepetida([...h.slice(0, 2), {autor: 'humano', texto: 'Tente abrir o botão agora.'}, entrada('Não abre')])).toBe(false)
+    expect(falhaTecnicaRepetida([robo('Quer avaliação?'), entrada('Não'), robo('Quer um treino?'), entrada('Não')])).toBe(false)
+    expect(falhaTecnicaRepetida([robo('Como está o agachamento?'), entrada('Não consigo fazer agachamento')])).toBe(false)
+  })
+
   it('impede repetir perguntas de classificação após duas tentativas', () => {
     const h = [entrada('Olá'), robo('É aluno ou personal?'), entrada('Oi ❤️'), robo('Você é aluna ou personal?'), entrada('Oi 😘')]
     expect(orientacaoContraRepeticao(h)).toContain('Não repita essa classificação')
     expect(orientacaoContraRepeticao([entrada('Olá'), robo('É aluno ou personal?')])).toBe('')
+  })
+})
+
+describe('objetividade com os pedidos reais dos contatos', () => {
+  it('responde ao anúncio com benefício, uma pergunta e sem despejar o catálogo', () => {
+    const resposta = respostaDireta([entrada('O que o FormaCerta analisa no meu treino?')])!
+    expect(resposta).toContain('postura por fotos')
+    expect(resposta).toContain('agachamento por vídeo')
+    expect(resposta.split(/\s+/).length).toBeLessThanOrEqual(60)
+    expect(resposta.match(/\?/g)).toHaveLength(1)
+    expect(resposta).not.toContain('Você é aluno')
+  })
+
+  it.each(['Preciso de treinos', 'Quero um treino montado por um personal', 'Com treino d glúteo', 'Quero treino personalizado'])('conduz o pedido de ficha sem confundir com PRO: %s', (pedido) => {
+    const resposta = respostaDireta([entrada(pedido)])!
+    expect(resposta).toContain('contratada à parte do PRO')
+    expect(resposta).toContain('casa ou na academia?')
+    expect(resposta.split(/\s+/).length).toBeLessThanOrEqual(60)
+    expect(resposta.match(/\?/g)).toHaveLength(1)
+  })
+
+  it('não repete local informado, nem substitui preço ou dúvida de suporte por oferta', () => {
+    expect(respostaDireta([entrada('Eu malho em academia'), robo('Como posso ajudar?'), entrada('Preciso de treinos')])).toBeNull()
+    for (const pedido of ['Qual o valor do personal?', 'Não consigo abrir o treino', 'Quero montar treino para meus alunos', 'Já mandei as fotos', 'Quero cancelar o PRO', 'Estou com dor no agachamento']) {
+      expect(respostaDireta([entrada(pedido)])).toBeNull()
+    }
   })
 })
 
