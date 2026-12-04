@@ -57,6 +57,18 @@ export async function buscarAudioWhatsApp(mensagemId: number): Promise<{ url: st
   return { url: data.url, erro: null }
 }
 
+/** Abre foto recebida usando URL temporária, após autorização da administração. */
+export async function buscarFotoWhatsApp(mensagemId: number): Promise<{ url: string | null; erro: string | null }> {
+  try {
+    const { data, error } = await supabase.functions.invoke('whatsapp-foto', { body: { mensagem_id: mensagemId } })
+    if (error) {
+      const corpo = await (error as { context?: Response }).context?.json?.().catch(() => null)
+      return { url: null, erro: corpo?.erro || 'Não foi possível abrir a foto. Tente novamente.' }
+    }
+    return data?.url ? { url: data.url, erro: null } : { url: null, erro: data?.erro || 'Foto indisponível.' }
+  } catch { return { url: null, erro: 'Não foi possível abrir a foto. Verifique a conexão.' } }
+}
+
 /** Pausa o robô nesta conversa (você atende) ou devolve para ele. Devolve o erro, se houver. */
 export async function mudarAtendimento(conversaId: string, robo: boolean): Promise<string | null> {
   const { error } = await supabase
