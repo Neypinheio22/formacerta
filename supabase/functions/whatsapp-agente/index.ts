@@ -24,6 +24,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import { escreverLembrete, MODELO_PADRAO, responder, type Ferramentas, type Turno } from './agente.ts'
 import { deveEncaminharMidia, falhaTecnicaRepetida, orientacaoContraRepeticao, pediuAvaliacaoGratis, respostaDireta, respostaInicialLead } from './triagem.ts'
 import { baixarAudioMeta } from './audio.ts'
+import { baixarFotoMeta } from './fotos.ts'
 import { assinaturaValida, lerAviso, mandarBotaoUrl, mandarDocumento, mandarImagem, mandarModelo, mandarTexto, marcarLidaDigitando, type EcoDoCelular, type MensagemRecebida } from './whatsapp.ts'
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void }
@@ -227,6 +228,22 @@ async function salvarAudioDaMensagem(m: MensagemRecebida, idMensagem: number, co
   } catch (e) {
     console.error('Não foi possível salvar a gravação recebida', e)
   }
+}
+
+async function salvarFotoDaMensagem(m: MensagemRecebida, idMensagem: number, conversaId: string, token: string) {
+  if (m.tipo !== 'image') return
+  const { error } = await banco.from('whatsapp_mensagens')
+    .update({ midia_tipo: 'image', midia_id: m.midiaId || null }).eq('id', idMensagem)
+  if (error) { console.error('Não foi possível registrar a foto', error.message); return }
+  if (!m.midiaId) return
+  try {
+    const foto = await baixarFotoMeta(m.midiaId, token)
+    const caminho = `${conversaId}/${idMensagem}.${foto.extensao}`
+    const { error: uploadErro } = await banco.storage.from('whatsapp-fotos').upload(caminho, foto.dados, { contentType: foto.tipo, upsert: false })
+    if (uploadErro && !/already exists|duplicate/i.test(uploadErro.message)) throw uploadErro
+    const { error: updateErro } = await banco.from('whatsapp_mensagens').update({ midia_caminho: caminho }).eq('id', idMensagem)
+    if (updateErro) throw updateErro
+  } catch { console.error('Não foi possível salvar a foto recebida; identificador preservado para recuperação pelo CRM.') }
 }
 
 async function passarParaHumano(c: Conversa, motivo: string, resumo: string) {
@@ -454,6 +471,7 @@ async function tratarMensagem(m: MensagemRecebida) {
   if (minhaId === null) return
   // Recebe e guarda o áudio antes de encerrar o fluxo ou transferir o atendimento.
   await salvarAudioDaMensagem(m, minhaId, c.id, token)
+  await salvarFotoDaMensagem(m, minhaId, c.id, token)
   // Funil: quem estava em follow-up, aguardando ou perdido e escreveu de novo volta para "Em conversa".
   await banco
     .from('whatsapp_conversas')

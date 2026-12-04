@@ -2,6 +2,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { lerAviso, mandarBotaoUrl } from './whatsapp'
 
 describe('webhook WhatsApp: áudio do contato', () => {
+  it('preserva o identificador e a legenda de fotos recebidas', () => {
+    const result = lerAviso({ entry: [{ changes: [{ field: 'messages', value: {
+      metadata: { phone_number_id: '111' }, messages: [{ id: 'foto1', from: '55', type: 'image', image: { id: '123456', caption: 'Aparece este erro na tela' } }],
+    } }] }] })
+    expect(result.recebidas[0]).toMatchObject({ tipo: 'image', midiaId: '123456', texto: 'Aparece este erro na tela' })
+  })
   it('preserva o ID de mídia enviado pela Meta para que o áudio seja salvo', () => {
     const aviso = {
       entry: [{

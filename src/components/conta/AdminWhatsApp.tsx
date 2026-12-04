@@ -7,6 +7,7 @@ import { AvaliacaoWhatsApp } from './AvaliacaoWhatsApp'
 import {
   agendarMensagem,
   buscarAudioWhatsApp,
+  buscarFotoWhatsApp,
   apagarEtiqueta,
   cancelarAgendada,
   comNey,
@@ -271,6 +272,31 @@ function EditarEtiquetas({ etiquetas, onMudou }: { etiquetas: Etiqueta[]; onMudo
   )
 }
 
+/** O arquivo fica privado. A URL curta só é solicitada quando o administrador abre a foto. */
+function FotoDoContato({ mensagem }: { mensagem: MensagemWhatsApp }) {
+  const [url, setUrl] = useState<string | null>(null)
+  const [carregando, setCarregando] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+  async function abrir() {
+    setCarregando(true)
+    setErro(null)
+    const r = await buscarFotoWhatsApp(mensagem.id)
+    setUrl(r.url)
+    setErro(r.erro)
+    setCarregando(false)
+  }
+  if (!mensagem.midia_id && !mensagem.midia_caminho) return <p className="dica-sec">Foto antiga sem arquivo armazenado. Peça ao contato para reenviar após a atualização.</p>
+  return <div>
+    {url && <a href={url} target="_blank" rel="noopener noreferrer" aria-label="Ampliar foto recebida">
+      <img src={url} alt="Foto recebida do contato" style={{ display: 'block', maxWidth: '100%', maxHeight: '24rem', objectFit: 'contain', borderRadius: 12 }} onError={() => { setUrl(null); setErro('O link da foto expirou. Toque em Abrir foto para atualizar.') }} />
+    </a>}
+    <button className="botao-sec" type="button" disabled={carregando} onClick={() => void abrir()}>{carregando ? 'Carregando foto…' : url ? 'Atualizar foto' : 'Abrir foto'}</button>
+    {url && <p className="dica-sec">Toque na foto para ampliar.</p>}
+    {mensagem.texto && !mensagem.texto.startsWith('[Mandou ') && <p>{mensagem.texto}</p>}
+    {erro && <p role="alert" className="dica-sec">{erro}</p>}
+  </div>
+}
+
 /** Player independente por balão; só solicita o link privado quando o admin tocar. */
 function AudioDoContato({ mensagem }: { mensagem: MensagemWhatsApp }) {
   const [url, setUrl] = useState<string | null>(null)
@@ -462,7 +488,9 @@ function CartaoConversa({
           {msgs?.map((m) => (
             <div key={m.id} className={`balao ${m.autor === 'entrada' ? '' : 'minha'}`}>
               {m.autor !== 'entrada' && <span className="balao-hora">{m.autor === 'robo' ? 'Robô' : 'Você'}</span>}
-              {m.midia_tipo === 'audio' ? (
+              {m.midia_tipo === 'image' || m.texto.startsWith('[Mandou foto') ? (
+                <FotoDoContato mensagem={m} />
+              ) : m.midia_tipo === 'audio' ? (
                 <AudioDoContato mensagem={m} />
               ) : m.texto.startsWith('[Mandou áudio') ? (
                 <p className="dica-sec">Áudio anterior não armazenado. Peça ao contato para reenviar.</p>
