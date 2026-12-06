@@ -79,6 +79,32 @@ export function respostaDireta(historico: TurnoTriagem[]): string | null {
   return null
 }
 
+/** Primeira resposta aprovada do funil (6/dez/2026). Vai junto com o botão "Avaliação grátis". */
+export const BOAS_VINDAS = [
+  'Oi! Que bom ter você aqui 💪',
+  '',
+  'Sua primeira avaliação postural é grátis e leva poucos minutos: são 4 fotos pelo celular (frente, costas e os dois lados).',
+  '',
+  'Toque no botão abaixo para começar.',
+  'Quer que eu te explique como tirar as fotos?',
+].join('\n')
+
+/**
+ * Na primeira mensagem de uma conversa nova, o robô já manda as boas-vindas com o botão
+ * da avaliação grátis. Não manda quando a pessoa chega com um assunto específico
+ * (preço, conta, pagamento, problema, saúde, personal, treino montado): aí o agente responde primeiro.
+ */
+export function deveMandarBoasVindas(mensagem: string): boolean {
+  const texto = normalizar(mensagem)
+  if (!texto) return false
+  if (/\b(ja (tenho|criei|fiz) ((o|a|um|uma) )?(conta|cadastro)|ja (me )?cadastrei|sou cadastrad[oa]|tenho cadastro)\b/.test(texto)) return false
+  if (/\b(preco|precos|valor|valores|quanto (custa|e|fica)|plano|planos|pagamento|pagar|pix|cartao|assinatura|assinar|cadastro|senha|login|conta|e-?mail|erro|problema|nao (consigo|consegui|abre|abriu|funciona)|cancel\w*|reembolso|estorno|dor|doi|doendo|lesao|machuc\w*|cirurgia|medico|fisioterap\w*|personal|profissional|cref|meus alunos|estudio|parceria|resultado|relatorio)\b/.test(texto)) return false
+  if (/\b(treino|ficha)\b.{0,30}\b(montad\w*|personalizad\w*|gluteos?|pernas?|hipertrofia|emagrec\w*|para mim)\b/.test(texto)) return false
+  if (/^(?:(?:eu )?(?:quero|preciso de|gostaria de) (?:um |uma )?)?treinos?[!.?\s]*$/.test(texto)) return false
+  if (/^o que o formacerta analisa no meu treino[?.!\s]*$/.test(texto)) return false
+  return true
+}
+
 /** Resposta curta apenas para o primeiro pedido genérico de informações. */
 export function respostaInicialLead(historico: TurnoTriagem[], nome: string): string | null {
   if (historico.length !== 1 || historico[0]?.autor !== 'entrada') return null
