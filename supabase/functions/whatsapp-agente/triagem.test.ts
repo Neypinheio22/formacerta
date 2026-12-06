@@ -122,7 +122,7 @@ describe('continuidade do atendimento', () => {
   it('responde à saudação e depois à intenção específica', () => {
     const oi = entrada('Oi')
     const saudacao = respostaDireta([oi])
-    expect(saudacao).toContain('Como posso te ajudar hoje?')
+    expect(saudacao).toContain('avaliação postural grátis, os planos')
     const conversa = [oi, robo(saudacao!)]
     expect(respostaDireta([...conversa, entrada('Aprendendo fazer agachamento')])).toContain('Ver vídeo')
     expect(respostaDireta([...conversa, entrada('Fazer avaliação')])).toBeNull()
