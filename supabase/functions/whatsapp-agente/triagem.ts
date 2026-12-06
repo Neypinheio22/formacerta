@@ -58,7 +58,7 @@ export function respostaDireta(historico: TurnoTriagem[]): string | null {
   }
 
   if (historico.length === 1 && /^(oi+|ola|bom dia|boa tarde|boa noite)[!.\s]*$/.test(texto)) {
-    return 'Oi! Aqui é o assistente do FormaCerta. Como posso te ajudar hoje?'
+    return 'Oi! Que bom te ver por aqui 💪 Posso te ajudar com a avaliação postural grátis, os planos ou alguma dúvida do app. Qual delas?'
   }
 
   if (/^(?:(?:quero|gostaria de) )?fazer (?:a |minha )?avaliacao(?: postural| de postura)?(?: gratis| gratuita)?[!.?]*$/.test(texto)) {
