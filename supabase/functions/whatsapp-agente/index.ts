@@ -18,12 +18,17 @@
 // Também é chamada a cada 5 minutos pelo pg_cron com {"tarefa": "lembretes"}:
 // manda as mensagens agendadas pelo administrador, os lembretes de 24 horas e 3 dias
 // e avisa quando um Pix gerado aqui foi pago (e move a conversa para "Fechou" no funil).
+// Também manda as mensagens do teste grátis do Aluno Pro (dias 1, 3, 5 e último dia).
+// Fora da janela de 24 horas, só vai se houver modelo aprovado na Meta para aquele dia
+// (opcionais, cada envio é cobrado pela Meta): WHATSAPP_MODELO_TESTE_DIA1, WHATSAPP_MODELO_TESTE_DIA3,
+// WHATSAPP_MODELO_TESTE_DIA5 e WHATSAPP_MODELO_TESTE_ULTIMO (o modelo recebe o primeiro nome como {{1}}).
 import { cadastroAutorizadoNoHistorico, ferramentasAcesso } from './acesso.ts'
 import Anthropic from 'npm:@anthropic-ai/sdk@1.4.0'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { escreverLembrete, MODELO_PADRAO, responder, type Ferramentas, type Turno } from './agente.ts'
-import { deveEncaminharMidia, falhaTecnicaRepetida, orientacaoContraRepeticao, pediuAvaliacaoGratis, respostaDireta, respostaInicialLead } from './triagem.ts'
+import { BOAS_VINDAS, deveMandarBoasVindas, deveEncaminharMidia, falhaTecnicaRepetida, orientacaoContraRepeticao, pediuAvaliacaoGratis, respostaDireta, respostaInicialLead } from './triagem.ts'
 import { baixarAudioMeta } from './audio.ts'
+import { diasDoTeste, etapaDoTeste, MARCA_TESTE, textoDoTeste, type EtapaTeste } from './teste.ts'
 import { baixarFotoMeta } from './fotos.ts'
 import { assinaturaValida, lerAviso, mandarBotaoUrl, mandarDocumento, mandarImagem, mandarModelo, mandarTexto, marcarLidaDigitando, type EcoDoCelular, type MensagemRecebida } from './whatsapp.ts'
 
@@ -262,14 +267,14 @@ async function passarParaHumano(c: Conversa, motivo: string, resumo: string) {
   await avisarNey(c.telefone, c.nome, motivo, resumo)
 }
 
-async function enviarConviteAvaliacao(c: Conversa, token: string) {
+async function enviarConviteAvaliacao(c: Conversa, token: string, texto?: string) {
   const convite = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('')
   const { data, error } = await banco.rpc('avaliacao_whatsapp_emitir', { p_conversa:c.id, p_convite:convite })
   if (error) return { enviado:false, motivo:'Não foi possível abrir o convite. Encaminhe à equipe.' }
   if (data !== true) return { enviado:false, avaliacao_recebida:true, motivo:'A avaliação já foi recebida. Consulte verificar_progresso e aguarde a revisão da equipe.' }
   const url = new URL('/avaliacao-whatsapp/', APP)
   url.hash = new URLSearchParams({convite}).toString()
-  const mensagem = 'Sua avaliação de postura é grátis. Abra o botão, preencha nome e objetivo e tire as quatro fotos com o corpo inteiro, incluindo os pés. Não precisa criar conta. Depois de enviar, a equipe revisa e continua por aqui.'
+  const mensagem = texto ?? 'Sua avaliação de postura é grátis. Abra o botão, preencha nome e objetivo e tire as quatro fotos com o corpo inteiro, incluindo os pés. Não precisa criar conta. Depois de enviar, a equipe revisa e continua por aqui.'
   const id = await mandarBotaoUrl(c.numero_id,token,c.telefone,mensagem,'Avaliação grátis',url.href)
     ?? await mandarTexto(c.numero_id,token,c.telefone,`${mensagem}\n\n${url.href}`,false)
   if (!id) return {enviado:false,motivo:'A entrega pelo WhatsApp falhou. Não confirme o envio.'}
@@ -531,6 +536,16 @@ async function tratarMensagem(m: MensagemRecebida) {
     return
   }
 
+  // Primeiro contato: as boas-vindas aprovadas já levam o botão da avaliação grátis.
+  if (deveMandarBoasVindas(m.texto)) {
+    const { count: respostas } = await banco.from('whatsapp_mensagens').select('id', { count: 'exact', head: true }).eq('conversa_id', c.id).in('autor', ['robo', 'humano'])
+    if (respostas === 0) {
+      const r = await enviarConviteAvaliacao(c, token, BOAS_VINDAS)
+      if (r.enviado) return
+      // Se o botão falhar, segue o atendimento normal.
+    }
+  }
+
   if (pediuAvaliacaoGratis(m.texto)) {
     const r=await enviarConviteAvaliacao(c,token)
     if(!r.enviado) {
@@ -636,6 +651,9 @@ async function mandarLembretes(token: string) {
         if (c.etapa === 'fechado' || c.etapa === 'perdido') continue
         const { count: agendadas } = await banco.from('whatsapp_agendadas').select('id', { count: 'exact', head: true }).eq('conversa_id', c.id).eq('situacao', 'agendada')
         if ((agendadas ?? 0) > 0) continue
+        // Recebeu mensagem do teste do Aluno Pro há pouco: não manda lembrete por cima.
+        const { count: doTeste } = await banco.from('whatsapp_teste_mensagens').select('assinatura_id', { count: 'exact', head: true }).eq('conversa_id', c.id).gte('criado_em', daquiHoras(-24))
+        if ((doTeste ?? 0) > 0) continue
         const ja = c[tipo.coluna]
         if (ja && ja >= c.ultima_entrada_em) continue
         // Só se a última mensagem foi do robô (a pessoa não respondeu depois).
@@ -666,6 +684,71 @@ async function mandarLembretes(token: string) {
       } catch (e) {
         console.error('Lembrete', c.id, e)
       }
+    }
+  }
+}
+
+type TesteParaMensagem = {
+  assinatura_id: string
+  inicio: string
+  fim: string
+  preco_mensal: number
+  preco_anual: number
+  conversa_id: string
+  telefone: string
+  nome: string
+  numero_id: string
+  atendimento: string
+  humano_ate: string | null
+  ultima_entrada_em: string | null
+}
+
+const MODELO_TESTE: Record<EtapaTeste, string> = { dia1: 'DIA1', dia3: 'DIA3', dia5: 'DIA5', ultimo: 'ULTIMO' }
+
+/** Mensagens do teste grátis do Aluno Pro (dias 1, 3, 5 e último dia), uma vez cada. */
+async function mandarMensagensDoTeste(token: string) {
+  // Só em horário comercial de Brasília (8h às 21h).
+  const hora = (new Date().getUTCHours() + 21) % 24
+  if (hora < 8 || hora >= 21) return
+  const { data, error } = await banco.rpc('whatsapp_testes_para_mensagem')
+  if (error) return console.error('Testes do Aluno Pro', error.message)
+  const idioma = Deno.env.get('WHATSAPP_MODELO_IDIOMA') || 'pt_BR'
+  const agora = new Date()
+
+  for (const t of (data ?? []) as TesteParaMensagem[]) {
+    try {
+      const inicio = new Date(t.inicio)
+      const fim = new Date(t.fim)
+      const etapa = etapaDoTeste(inicio, fim, agora)
+      if (!etapa) continue
+      // Ney atendendo agora: tenta de novo no próximo ciclo (dentro da janela da etapa).
+      if (t.atendimento === 'humano' && (!t.humano_ate || new Date(t.humano_ate).getTime() > Date.now())) continue
+      const numeroId = t.numero_id || Deno.env.get('WHATSAPP_NUMERO_ID') || ''
+      if (!numeroId) continue
+
+      // Marca antes de mandar: duas chamadas ao mesmo tempo não mandam duas vezes.
+      const { error: marcou } = await banco.from('whatsapp_teste_mensagens').insert({ assinatura_id: t.assinatura_id, etapa, conversa_id: t.conversa_id, situacao: 'enviando' })
+      if (marcou) continue
+      const fimEnvio = (situacao: string) => banco.from('whatsapp_teste_mensagens').update({ situacao }).eq('assinatura_id', t.assinatura_id).eq('etapa', etapa)
+
+      const texto = textoDoTeste(etapa, diasDoTeste(inicio, fim), { mensal: Number(t.preco_mensal), anual: Number(t.preco_anual) })
+      if (horas(t.ultima_entrada_em) <= 23.9) {
+        // Janela de 24 horas aberta: texto livre, sem custo de modelo.
+        const id = await mandarTexto(numeroId, token, t.telefone, texto)
+        if (!id) { await fimEnvio('falhou'); continue }
+        await guardar(t.conversa_id, 'robo', `${MARCA_TESTE[etapa]} ${texto}`, id)
+        await fimEnvio('enviada')
+        continue
+      }
+      const modelo = Deno.env.get(`WHATSAPP_MODELO_TESTE_${MODELO_TESTE[etapa]}`) ?? ''
+      if (!modelo) { await fimEnvio('janela_fechada'); continue }
+      const primeiro = t.nome.trim().split(/\s+/)[0] || 'tudo bem'
+      const id = await mandarModelo(numeroId, token, t.telefone, modelo, idioma, [primeiro])
+      if (!id) { await fimEnvio('falhou'); continue }
+      await guardar(t.conversa_id, 'robo', `${MARCA_TESTE[etapa]} [modelo "${modelo}" enviado] ${texto}`, id)
+      await fimEnvio('modelo')
+    } catch (e) {
+      console.error('Teste do Aluno Pro', t.assinatura_id, e)
     }
   }
 }
@@ -761,6 +844,7 @@ async function tarefas() {
   if (!token) return
   await enviarAgendadas(token).catch((e) => console.error('Agendadas', e))
   await avisarPixPagos(token).catch((e) => console.error('Pix pagos', e))
+  await mandarMensagensDoTeste(token).catch((e) => console.error('Testes do Aluno Pro', e))
   await mandarLembretes(token).catch((e) => console.error('Lembretes', e))
 }
 

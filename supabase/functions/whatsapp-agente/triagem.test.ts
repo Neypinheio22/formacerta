@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deveEncaminharAudio, deveEncaminharMidia, falhaTecnicaRepetida, orientacaoContraRepeticao, pediuAvaliacaoGratis, recebeuEmailParaAcesso, respostaDireta, respostaInicialLead, type TurnoTriagem } from './triagem'
+import { BOAS_VINDAS, deveMandarBoasVindas, deveEncaminharAudio, deveEncaminharMidia, falhaTecnicaRepetida, orientacaoContraRepeticao, pediuAvaliacaoGratis, recebeuEmailParaAcesso, respostaDireta, respostaInicialLead, type TurnoTriagem } from './triagem'
 
 const entrada = (texto: string): TurnoTriagem => ({ autor: 'entrada', texto })
 const robo = (texto: string): TurnoTriagem => ({ autor: 'robo', texto })
@@ -137,4 +137,20 @@ it('oferece o convite no pedido direto de avaliação gratuita', () => {
   expect(pediuAvaliacaoGratis('Quero fazer uma avaliação de postura gratuita')).toBe(true)
   expect(pediuAvaliacaoGratis('Já fiz a avaliação grátis, cadê o relatório?')).toBe(false)
   expect(pediuAvaliacaoGratis('A avaliação que já fiz era grátis?')).toBe(false)
+})
+
+describe('boas-vindas do primeiro contato', () => {
+  it('manda o botão para saudação, interesse e dor do funil', () => {
+    for (const t of ['Oi', 'Olá! Posso ter mais informações sobre isso?', 'Treino sozinha e não sei se faço certo.', 'Quero fazer minha avaliação grátis', 'Bom dia']) {
+      expect(deveMandarBoasVindas(t)).toBe(true)
+    }
+    expect(BOAS_VINDAS).toContain('Sua primeira avaliação postural é grátis')
+    expect(BOAS_VINDAS).toContain('Quer que eu te explique como tirar as fotos?')
+  })
+
+  it('deixa o agente responder assuntos específicos', () => {
+    for (const t of ['Quanto custa o plano?', 'Já tenho conta', 'Não consigo entrar', 'Sou personal', 'Quero treino de glúteos', 'O que o FormaCerta analisa no meu treino?', 'Estou com dor no joelho', '']) {
+      expect(deveMandarBoasVindas(t)).toBe(false)
+    }
+  })
 })
