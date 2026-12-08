@@ -12,6 +12,7 @@ import { EstudioControle } from './components/estudio/EstudioControle'
 import { EstudioInicio } from './components/estudio/EstudioInicio'
 import { Referencias } from './components/estudio/Referencias'
 import { Admin } from './components/conta/Admin'
+import { PerfilDoPersonal } from './components/perfilPersonal/PerfilDoPersonal'
 import { Reavaliacoes } from './components/plano/Reavaliacoes'
 import { MeusAlunos } from './components/conta/MeusAlunos'
 import { MinhaEvolucao } from './components/alunos/MinhaEvolucao'
@@ -74,6 +75,7 @@ type Screen =
   | { name: 'adams' }
   | { name: 'idoso' }
   | { name: 'admin' }
+  | { name: 'perfil-personal' }
   | { name: 'alunos' }
   | { name: 'reavaliacoes' }
   | { name: 'evolucao' }
@@ -362,6 +364,8 @@ function Telas({ inicial }: { inicial: Screen }) {
 
     if (screen.name === 'admin') return <Admin onVoltar={() => go({ name: 'inicio' })} />
 
+    if (screen.name === 'perfil-personal' && perfil) return <PerfilDoPersonal meuId={perfil.id} onVoltar={() => go({ name: 'inicio' })} />
+
     if (screen.name === 'alunos' && perfil) return <MeusAlunos meuId={perfil.id} onVoltar={() => go({ name: 'inicio' })} onPlanos={() => go({ name: 'planos' })} />
 
     if (screen.name === 'reavaliacoes' && perfil) return <Reavaliacoes perfil={perfil} onVoltar={() => go({ name: 'inicio' })} />
@@ -419,6 +423,7 @@ function Telas({ inicial }: { inicial: Screen }) {
         onIdoso={() => go({ name: 'idoso' })}
         perfil={perfil}
         onAdmin={() => go({ name: 'admin' })}
+        onPerfilPersonal={() => go({ name: 'perfil-personal' })}
         onAlunos={() => go({ name: 'alunos' })}
         onReavaliacoes={() => go({ name: 'reavaliacoes' })}
         onEvolucao={() => go({ name: 'evolucao' })}

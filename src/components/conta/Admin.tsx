@@ -8,12 +8,13 @@ import { AdminPrecos } from '../planos/AdminPrecos'
 import { AdminVendas } from '../planos/AdminVendas'
 import { AdminAlunosNovos } from './AdminAlunosNovos'
 import { AdminWhatsApp } from './AdminWhatsApp'
+import { AdminPerfilPersonal } from '../perfilPersonal/AdminPerfilPersonal'
 import { lerAlunoAguarda, salvarConfig } from '../../nuvem/planos'
 import { ROTULO_TIPO, listarResultados, type ResultadoNuvem, type TipoResultado } from '../../nuvem/resultados'
 import { abrirFichaDaConta, listarFichas, type Ficha } from '../../nuvem/fichas'
 import { FichaAluno } from '../alunos/FichaAluno'
 
-type Aba = 'vendas' | 'novos' | 'whatsapp' | 'aguardando' | 'profissionais' | 'alunos' | 'resultados' | 'vitrine' | 'planos' | 'precos' | 'pagamentos' | 'repasses'
+type Aba = 'vendas' | 'novos' | 'whatsapp' | 'aguardando' | 'profissionais' | 'perfil-personal' | 'alunos' | 'resultados' | 'vitrine' | 'planos' | 'precos' | 'pagamentos' | 'repasses'
 
 /** Tela do administrador: libera, bloqueia e exclui profissionais e alunos. */
 export function Admin({ onVoltar }: { onVoltar: () => void }) {
@@ -136,6 +137,9 @@ export function Admin({ onVoltar }: { onVoltar: () => void }) {
         <button className={aba === 'profissionais' ? 'ativo' : ''} onClick={() => setAba('profissionais')}>
           Profissionais
         </button>
+        <button className={aba === 'perfil-personal' ? 'ativo' : ''} onClick={() => setAba('perfil-personal')}>
+          Perfil do Personal
+        </button>
         <button className={aba === 'alunos' ? 'ativo' : ''} onClick={() => setAba('alunos')}>
           Alunos
         </button>
@@ -226,6 +230,8 @@ export function Admin({ onVoltar }: { onVoltar: () => void }) {
           ))}
         </>
       )}
+
+      {!carregando && aba === 'perfil-personal' && <AdminPerfilPersonal nomePorId={nomePorId} />}
 
       {!carregando && aba === 'resultados' && <ResumoResultados resultados={resultados} nomePorId={nomePorId} />}
 

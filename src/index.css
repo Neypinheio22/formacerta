@@ -9427,3 +9427,144 @@ p.selo-aluno {
 .capa-aluno-neutra {
   object-position: right 72%;
 }
+
+/* Perfil do Personal (questionário) */
+.perfil-personal .pp-etapa {
+  margin: 4px 0 0;
+}
+.pp-andamento {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  color: var(--texto-sec);
+}
+.pp-barra {
+  height: 6px;
+  border-radius: 6px;
+  background: var(--borda);
+  overflow: hidden;
+}
+.pp-barra span {
+  display: block;
+  height: 100%;
+  background: var(--verde);
+  transition: width 0.3s ease;
+}
+.pp-pergunta {
+  font-size: 1.2rem;
+  line-height: 1.35;
+}
+.pp-opcao {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+.pp-opcao strong {
+  font-weight: 500;
+}
+.pp-letra {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(159, 179, 194, 0.35);
+  color: var(--texto-sec);
+}
+.pp-opcao.ativo {
+  background: rgba(54, 242, 148, 0.1);
+}
+.pp-opcao.ativo .pp-letra {
+  background: var(--verde);
+  border-color: var(--verde);
+  color: var(--fundo);
+}
+.pp-salvo {
+  text-align: center;
+}
+.pp-etapas {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pp-etapas b {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  align-items: center;
+  justify-content: center;
+  background: var(--borda-verde);
+  color: var(--verde);
+  font-size: 0.8rem;
+  margin-right: 6px;
+}
+.pp-resumo {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pp-resumo button,
+.pp-resumo > li > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  background: rgba(2, 11, 22, 0.45);
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  padding: 10px 12px;
+  color: var(--texto);
+}
+.pp-resumo button:hover {
+  border-color: var(--verde);
+}
+.pp-sinais {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pp-mudou {
+  color: var(--laranja);
+  font-style: normal;
+  font-size: 0.8rem;
+}
+.pp-detalhe {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pp-total {
+  margin-bottom: 14px;
+}
+.pp-total p {
+  margin: 0 0 6px;
+}
+.pp-total-linha {
+  display: grid;
+  grid-template-columns: 1fr 70px auto;
+  gap: 8px;
+  align-items: center;
+  font-size: 0.82rem;
+  color: var(--texto-sec);
+  margin-bottom: 4px;
+}
+.pp-total-barra {
+  height: 6px;
+  border-radius: 6px;
+  background: var(--borda);
+  overflow: hidden;
+}
+.pp-total-barra span {
+  display: block;
+  height: 100%;
+  background: var(--verde);
+}

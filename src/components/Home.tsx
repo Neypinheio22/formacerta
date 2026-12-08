@@ -1,7 +1,7 @@
 import type { Perfil } from '../nuvem/conta'
 import { avisoDoPlano, type Direitos, type Servico } from '../nuvem/planos'
 import type { Assessment } from '../pose/types'
-import { Activity, AlertTriangle, ArrowRight, BadgeCheck, Brain, Clapperboard, Crown, Dumbbell, FileText, Footprints, HeartPulse, PersonStanding, PlayCircle, Ruler, Sparkles, type LucideIcon } from 'lucide-react'
+import { Activity, AlertTriangle, ArrowRight, BadgeCheck, Brain, Clapperboard, ClipboardList, Crown, Dumbbell, FileText, Footprints, HeartPulse, PersonStanding, PlayCircle, Ruler, Sparkles, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { CapaAluno } from './CapaAluno'
 import { FundoHex } from './FundoHex'
@@ -17,6 +17,7 @@ import { CartaoAvisoNovo, CartaoNotificacoesPersonal, SinoNotificacoes } from '.
 import { AguaCartao, ProximoTreinoCartao, SemanaCartao } from './treino/CartoesAluno'
 import { useMeuTreino } from './treino/useMeuTreino'
 import { VitrineCarrossel } from './vitrine/VitrineCarrossel'
+import { CartaoPerfilPersonal } from './perfilPersonal/CartaoPerfilPersonal'
 
 type Props = {
   history: Assessment[]
@@ -31,6 +32,8 @@ type Props = {
   onIdoso: () => void
   perfil: Perfil | null
   onAdmin: () => void
+  /** Personal: questionário Perfil do Personal. */
+  onPerfilPersonal?: () => void
   onAlunos: () => void
   onReavaliacoes: () => void
   onEvolucao: () => void
@@ -80,7 +83,7 @@ function Grupo({ titulo, atalhos, personal, semPro = false }: { titulo: string; 
   )
 }
 
-export function Home({ history, onStart, onOpen, onEstudio, onExercicio, onCarga, onCorrida, onFlexibilidade, onAdams, onIdoso, perfil, onAdmin, onAlunos, onReavaliacoes, onEvolucao, onMeusDados, onVitrine, onPlanos, onRelatorio, onTreino, onPersonais, direitos = null, onPagarServico, onChat, onNotificacoes, onAvisos }: Props) {
+export function Home({ history, onStart, onOpen, onEstudio, onExercicio, onCarga, onCorrida, onFlexibilidade, onAdams, onIdoso, perfil, onAdmin, onPerfilPersonal, onAlunos, onReavaliacoes, onEvolucao, onMeusDados, onVitrine, onPlanos, onRelatorio, onTreino, onPersonais, direitos = null, onPagarServico, onChat, onNotificacoes, onAvisos }: Props) {
   const verPlanos = usePlanosLiberados(perfil)
   const [todoHistorico, setTodoHistorico] = useState(false)
   // O aluno só vê o que ele mesmo usa; as ferramentas de avaliar e atender alunos ficam para o personal.
@@ -94,6 +97,8 @@ export function Home({ history, onStart, onOpen, onEstudio, onExercicio, onCarga
     <>
         {perfil && <CartaoInstalar />}
         {perfil && <CartaoNotificacoes personal={!aluno} />}
+
+        {perfil && perfil.papel === 'profissional' && onPerfilPersonal && <CartaoPerfilPersonal meuId={perfil.id} onAbrir={onPerfilPersonal} />}
 
         {perfil && !aluno && onNotificacoes && <CartaoNotificacoesPersonal onAbrir={() => onNotificacoes()} onCriar={() => onNotificacoes(true)} />}
 
@@ -159,6 +164,7 @@ export function Home({ history, onStart, onOpen, onEstudio, onExercicio, onCarga
             ...(aluno ? [{ titulo: 'Encontrar personal', texto: 'Profissional com CREF e chat no app', Icone: BadgeCheck, abrir: onPersonais }] : []),
             { titulo: 'Relatório', texto: 'PDF com sua logo e registro', Icone: FileText, abrir: onRelatorio, soPersonal: true },
             { titulo: 'Modo estúdio', texto: 'Grave com 2 ou 3 celulares', Icone: Clapperboard, abrir: onEstudio, soPersonal: true },
+            ...(perfil?.papel === 'profissional' && onPerfilPersonal ? [{ titulo: 'Perfil do Personal', texto: 'Sua rotina e suas respostas', Icone: ClipboardList, abrir: onPerfilPersonal, soPersonal: true }] : []),
           ]}
         />
 
