@@ -26,11 +26,11 @@ import { cadastroAutorizadoNoHistorico, ferramentasAcesso } from './acesso.ts'
 import Anthropic from 'npm:@anthropic-ai/sdk@1.4.0'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { escreverLembrete, MODELO_PADRAO, responder, type Ferramentas, type Turno } from './agente.ts'
-import { BOAS_VINDAS, deveMandarBoasVindas, deveEncaminharMidia, falhaTecnicaRepetida, orientacaoContraRepeticao, pediuAvaliacaoGratis, respostaDireta, respostaInicialLead } from './triagem.ts'
+import { BOAS_VINDAS, VIDEO_TUTORIAL_CAMINHO, VIDEO_TUTORIAL_LEGENDA, VIDEO_TUTORIAL_MARCA, videoTutorialJaEnviado, deveMandarBoasVindas, deveEncaminharMidia, falhaTecnicaRepetida, orientacaoContraRepeticao, pediuAvaliacaoGratis, respostaDireta, respostaInicialLead } from './triagem.ts'
 import { baixarAudioMeta } from './audio.ts'
 import { diasDoTeste, etapaDoTeste, MARCA_TESTE, textoDoTeste, type EtapaTeste } from './teste.ts'
 import { baixarFotoMeta } from './fotos.ts'
-import { assinaturaValida, lerAviso, mandarBotaoUrl, mandarDocumento, mandarImagem, mandarModelo, mandarTexto, marcarLidaDigitando, type EcoDoCelular, type MensagemRecebida } from './whatsapp.ts'
+import { assinaturaValida, lerAviso, mandarBotaoUrl, mandarDocumento, mandarImagem, mandarModelo, mandarVideo, mandarTexto, marcarLidaDigitando, type EcoDoCelular, type MensagemRecebida } from './whatsapp.ts'
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void }
 
@@ -162,7 +162,7 @@ async function contextoDaConta(c: Conversa): Promise<string> {
 
 type Imagem = { chave: string; titulo: string; quando_usar: string; legenda: string; url: string }
 /** O que vai logo depois da resposta do robô: texto (código do Pix) ou imagem de passo a passo. */
-type Extra = string | { imagem: string; legenda: string; titulo: string }
+type Extra = string | { imagem: string; legenda: string; titulo: string } | { video: string; legenda: string; titulo: string }
 const MAX_IMAGENS_POR_RESPOSTA = 2
 
 /** Imagens ligadas em Administração → WhatsApp → Imagens do robô. */
@@ -280,6 +280,17 @@ async function enviarConviteAvaliacao(c: Conversa, token: string, texto?: string
   if (!id) return {enviado:false,motivo:'A entrega pelo WhatsApp falhou. Não confirme o envio.'}
   await guardar(c.id,'robo',`${mensagem} [Convite individual enviado]`,id)
   return {enviado:true,motivo:'Botão individual enviado nesta conversa. Oriente a abrir e diga uma etapa por vez. Não repita o link nem peça cadastro.'}
+}
+
+const VIDEO_TUTORIAL = new URL(VIDEO_TUTORIAL_CAMINHO, APP).href
+
+/** Manda o vídeo tutorial da avaliação uma vez por conversa (as boas-vindas e o pedido de avaliação grátis já levam). */
+async function enviarVideoTutorial(c: Conversa, token: string) {
+  const { count } = await banco.from('whatsapp_mensagens').select('id', { count: 'exact', head: true })
+    .eq('conversa_id', c.id).eq('autor', 'robo').like('texto', `${VIDEO_TUTORIAL_MARCA}%`)
+  if ((count ?? 0) > 0) return
+  const id = await mandarVideo(c.numero_id, token, c.telefone, VIDEO_TUTORIAL, VIDEO_TUTORIAL_LEGENDA)
+  if (id) await guardar(c.id, 'robo', `${VIDEO_TUTORIAL_MARCA} ${VIDEO_TUTORIAL_LEGENDA}`, id)
 }
 
 /** `extras`: mensagens que vão logo depois da resposta do robô (ex.: o código do Pix, imagens). */
@@ -444,11 +455,16 @@ function ferramentas(c: Conversa, extras: Extra[] = [], imagens: Imagem[] = [], 
     async mandarImagem(chave: string) {
       const img = imagens.find((i) => i.chave === chave.toLowerCase())
       if (!img) return { erro: `Não existe imagem "${chave}". Use só as chaves da lista: ${imagens.map((i) => i.chave).join(', ') || 'nenhuma'}.` }
-      const fila = extras.filter((e) => typeof e !== 'string')
+      const fila = extras.filter((e): e is { imagem: string; legenda: string; titulo: string } => typeof e !== 'string' && 'imagem' in e)
       if (fila.some((e) => e.imagem === img.url)) return { ok: true, observacao: 'Essa imagem já vai nesta resposta.' }
       if (fila.length >= MAX_IMAGENS_POR_RESPOSTA) return { erro: `No máximo ${MAX_IMAGENS_POR_RESPOSTA} imagens por resposta.` }
       extras.push({ imagem: img.url, legenda: img.legenda, titulo: img.titulo })
       return { ok: true, vai: 'logo depois da sua resposta, com a legenda', legenda: img.legenda }
+    },
+    async mandarVideoTutorial() {
+      if (extras.some((e) => typeof e !== 'string' && 'video' in e)) return { ok: true, observacao: 'O vídeo já vai nesta resposta.' }
+      extras.push({ video: VIDEO_TUTORIAL, legenda: VIDEO_TUTORIAL_LEGENDA, titulo: 'tutorial da avaliação' })
+      return { ok: true, vai: 'logo depois da sua resposta, com a legenda', legenda: VIDEO_TUTORIAL_LEGENDA, ja_tinha_enviado_antes: videoTutorialJaEnviado(historico) }
     },
   }
 }
@@ -541,13 +557,14 @@ async function tratarMensagem(m: MensagemRecebida) {
     const { count: respostas } = await banco.from('whatsapp_mensagens').select('id', { count: 'exact', head: true }).eq('conversa_id', c.id).in('autor', ['robo', 'humano'])
     if (respostas === 0) {
       const r = await enviarConviteAvaliacao(c, token, BOAS_VINDAS)
-      if (r.enviado) return
+      if (r.enviado) { await enviarVideoTutorial(c, token); return }
       // Se o botão falhar, segue o atendimento normal.
     }
   }
 
   if (pediuAvaliacaoGratis(m.texto)) {
     const r=await enviarConviteAvaliacao(c,token)
+    if(r.enviado) await enviarVideoTutorial(c,token)
     if(!r.enviado) {
       const aviso=r.avaliacao_recebida ? 'Já recebemos sua avaliação. Nossa equipe vai continuar o atendimento nesta conversa.' : 'Não consegui abrir o convite agora. Encaminhei para a equipe te ajudar por aqui.'
       if(!r.avaliacao_recebida) await passarParaHumano(c,'convite indisponível','Não foi possível emitir ou entregar o convite de avaliação.')
@@ -585,6 +602,9 @@ async function tratarMensagem(m: MensagemRecebida) {
     if (typeof item === 'string') {
       const enviadoId = await mandarTexto(m.numeroId, token, m.de, item)
       if (enviadoId) await guardar(c.id, 'robo', item, enviadoId)
+    } else if ('video' in item) {
+      const enviadoId = await mandarVideo(m.numeroId, token, m.de, item.video, item.legenda)
+      if (enviadoId) await guardar(c.id, 'robo', `${VIDEO_TUTORIAL_MARCA} ${item.legenda}`, enviadoId)
     } else {
       const enviadoId = await mandarImagem(m.numeroId, token, m.de, item.imagem, item.legenda)
       if (enviadoId) await guardar(c.id, 'robo', `[Imagem: ${item.titulo}]${item.legenda ? ` ${item.legenda}` : ''}`, enviadoId)

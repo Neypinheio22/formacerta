@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BOAS_VINDAS, deveMandarBoasVindas, deveEncaminharAudio, deveEncaminharMidia, falhaTecnicaRepetida, orientacaoContraRepeticao, pediuAvaliacaoGratis, recebeuEmailParaAcesso, respostaDireta, respostaInicialLead, type TurnoTriagem } from './triagem'
+import { BOAS_VINDAS, deveMandarBoasVindas, deveEncaminharAudio, deveEncaminharMidia, falhaTecnicaRepetida, orientacaoContraRepeticao, pediuAvaliacaoGratis, recebeuEmailParaAcesso, respostaDireta, respostaInicialLead, videoTutorialJaEnviado, VIDEO_TUTORIAL_MARCA, type TurnoTriagem } from './triagem'
 
 const entrada = (texto: string): TurnoTriagem => ({ autor: 'entrada', texto })
 const robo = (texto: string): TurnoTriagem => ({ autor: 'robo', texto })
@@ -152,5 +152,12 @@ describe('boas-vindas do primeiro contato', () => {
     for (const t of ['Quanto custa o plano?', 'Já tenho conta', 'Não consigo entrar', 'Sou personal', 'Quero treino de glúteos', 'O que o FormaCerta analisa no meu treino?', 'Estou com dor no joelho', '']) {
       expect(deveMandarBoasVindas(t)).toBe(false)
     }
+  })
+})
+
+describe('vídeo tutorial da avaliação', () => {
+  it('reconhece quando o vídeo já foi enviado na conversa', () => {
+    expect(videoTutorialJaEnviado([{ autor: 'robo', texto: `${VIDEO_TUTORIAL_MARCA} Veja como tirar as fotos.` }])).toBe(true)
+    expect(videoTutorialJaEnviado([{ autor: 'entrada', texto: VIDEO_TUTORIAL_MARCA }, { autor: 'robo', texto: 'Oi!' }])).toBe(false)
   })
 })

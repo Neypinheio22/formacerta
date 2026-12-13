@@ -89,6 +89,16 @@ export const BOAS_VINDAS = [
   'Quer que eu te explique como tirar as fotos?',
 ].join('\n')
 
+/** Vídeo tutorial aprovado pelo Ney em 13/dez/2026: como tirar as 4 fotos e enviar a avaliação. */
+export const VIDEO_TUTORIAL_CAMINHO = '/videos/tutorial-avaliacao.mp4'
+export const VIDEO_TUTORIAL_LEGENDA = 'Veja em menos de 1 minuto como tirar as 4 fotos e enviar sua avaliação. Ficou com dúvida? É só perguntar aqui.'
+export const VIDEO_TUTORIAL_MARCA = '[Vídeo: tutorial da avaliação]'
+
+/** O vídeo já foi enviado nesta conversa? */
+export function videoTutorialJaEnviado(historico: { autor: string; texto: string }[]): boolean {
+  return historico.some((t) => t.autor === 'robo' && t.texto.includes(VIDEO_TUTORIAL_MARCA))
+}
+
 /**
  * Na primeira mensagem de uma conversa nova, o robô já manda as boas-vindas com o botão
  * da avaliação grátis. Não manda quando a pessoa chega com um assunto específico

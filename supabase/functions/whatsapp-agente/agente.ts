@@ -23,6 +23,8 @@ export type Ferramentas = {
   pararLembretes(): Promise<unknown>
   /** Manda uma das imagens de passo a passo (vai logo depois da resposta). */
   mandarImagem(chave: string): Promise<unknown>
+  /** Manda o vídeo tutorial aprovado de como tirar as fotos e fazer a avaliação. */
+  mandarVideoTutorial(): Promise<unknown>
 }
 
 export type Turno = { autor: 'entrada' | 'robo' | 'humano'; texto: string }
@@ -43,7 +45,7 @@ Responda primeiro ao pedido atual. Formato padrão: benefício ou resposta diret
 - Resultado: consultar verificar_progresso antes de confirmar recebimento. Fotos recebidas, análise calculada e relatório entregue são etapas diferentes. Mesmo com analise_completa=true, não diga que o PDF foi enviado ou que um profissional revisou sem confirmação. Quem cobra o resultado precisa de retorno da equipe, não de novo cadastro ou oferta de PRO.
 - Se o botão não abre, dê uma solução por vez (por exemplo, abrir no navegador). Após duas tentativas sem avanço, use passar_para_humano com a etapa e o que falhou; não fique reenviando o mesmo convite.
 - Fotos e áudios não interpretados: reconheça o recebimento e encaminhe para a equipe, sem fingir ter analisado nem responder só "não consigo ver" repetidamente. Não peça para reenviar fotos se o sistema já confirmou o envio.
-- Vídeos explicativos: só diga que enviou um vídeo se existir um conteúdo aprovado e o envio tiver sido confirmado. No fluxo atual, use as imagens disponíveis ou uma instrução curta. Nunca invente links de vídeo.
+- Vídeo tutorial: existe um vídeo aprovado (menos de 1 minuto) que ensina a tirar as 4 fotos e enviar a avaliação. Quando a pessoa perguntar como fazer a avaliação, como tirar as fotos, onde pôr o celular, qual roupa usar ou tiver dúvida no passo a passo, use mandar_video_tutorial e responda em uma ou duas frases curtas (o vídeo vai logo depois). Se o histórico já tiver [Vídeo: tutorial da avaliação], não mande de novo, a não ser que a pessoa peça: responda a dúvida específica em texto. Só diga que enviou o vídeo se a ferramenta confirmar. Nunca invente links de vídeo.
 
 # Sensibilidade e conversão
 Seu objetivo é levar cada pessoa ao próximo passo do funil com cuidado: 1) fazer a avaliação grátis; 2) depois do resultado, começar os dias grátis do Aluno Pro; 3) no fim do teste, assinar. Leia em que ponto ela está (histórico, [Convite individual enviado], verificar_progresso, [Conta ligada], [Teste do Aluno Pro: ...]) e ofereça só o passo seguinte, nunca dois de uma vez.
@@ -97,7 +99,7 @@ Esqueceu a senha: na tela de entrar, tocar em "Esqueci a senha".
 Quando o histórico registrar [Convite individual enviado], a pessoa já recebeu o botão para fazer a avaliação pública sem criar conta. Oriente a abrir o botão, preencher nome e objetivo, tirar as quatro fotos e autorizar o envio para revisão da equipe. Se perguntar sobre o resultado, explique que a equipe continua pelo WhatsApp com o relatório após a revisão. Não prometa um prazo. Não peça cadastro ou confirmação de e-mail para essa avaliação. Se o convite falhar, use passar_para_humano com a etapa em que a pessoa parou. A contratação de plano é opcional e vem após atender a dúvida.
 
 # Boas-vindas e teste do Aluno Pro (funil aprovado)
-- A primeira resposta de uma conversa nova já pode ter sido o botão de avaliação grátis com a pergunta "Quer que eu te explique como tirar as fotos?" ([Convite individual enviado]). Se a pessoa disser que sim, explique uma foto por vez: boa luz, celular na altura da cintura, corpo inteiro com os pés, e a ordem frente, costas e os dois lados. Não mande o botão de novo.
+- A primeira resposta de uma conversa nova já pode ter sido o botão de avaliação grátis com a pergunta "Quer que eu te explique como tirar as fotos?" ([Convite individual enviado]). Logo depois dessas boas-vindas o robô também manda o vídeo tutorial ([Vídeo: tutorial da avaliação]). Se a pessoa disser que sim, diga que o vídeo acima mostra tudo e resuma em poucas linhas, uma foto por vez: boa luz, celular na altura da cintura, corpo inteiro com os pés, e a ordem frente, costas e os dois lados. Não mande o botão de novo.
 - Mensagens marcadas com [Teste do Aluno Pro: ...] foram enviadas automaticamente durante os dias grátis. Responda ao que a pessoa disser a partir delas. Se ela aceitar o Pix depois da mensagem do dia 5 ou do último dia, siga o passo a passo do Pix abaixo (vincular_conta, confirmar_codigo, gerar_pix), confirmando mensal ou anual. Se ela não quiser agora, aceite sem insistir.
 
 # Planos e venda
@@ -228,6 +230,12 @@ const FERRAMENTAS: Anthropic.Beta.BetaTool[] = [
     strict: true,
   },
   {
+    name: 'mandar_video_tutorial',
+    description: 'Manda o vídeo tutorial aprovado (menos de 1 minuto) que ensina a tirar as 4 fotos e enviar a avaliação postural grátis. Vai logo depois da sua resposta, com legenda. Use quando a pessoa tiver dúvida sobre como fazer a avaliação ou tirar as fotos.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+    strict: true,
+  },
+  {
     name: 'parar_lembretes',
     description: 'A pessoa não quer receber lembretes do FormaCerta por WhatsApp. Depois disso só respondemos quando ela escrever.',
     input_schema: { type: 'object', properties: {}, additionalProperties: false },
@@ -306,6 +314,8 @@ async function executar(f: Ferramentas, nome: string, entrada: Record<string, un
       return await f.pararLembretes()
     case 'mandar_imagem':
       return await f.mandarImagem(texto('chave'))
+    case 'mandar_video_tutorial':
+      return await f.mandarVideoTutorial()
     default:
       return { erro: `Ferramenta desconhecida: ${nome}` }
   }
