@@ -133,6 +133,23 @@ export async function mandarImagem(numeroId: string, token: string, para: string
   return corpo?.messages?.[0]?.id ?? null
 }
 
+/** Manda um vídeo por link público (MP4 H.264 + AAC, até 16 MB) com legenda. */
+export async function mandarVideo(numeroId: string, token: string, para: string, link: string, legenda: string): Promise<string | null> {
+  const video: { link: string; caption?: string } = { link }
+  if (legenda.trim()) video.caption = legenda.slice(0, 1024)
+  const r = await fetch(`${GRAPH}/${numeroId}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: para, type: 'video', video }),
+  })
+  if (!r.ok) {
+    console.error('WhatsApp não aceitou o vídeo', r.status, await r.text())
+    return null
+  }
+  const corpo = await r.json().catch(() => null)
+  return corpo?.messages?.[0]?.id ?? null
+}
+
 /** Manda um documento (PDF) por link público, com o nome do arquivo que a pessoa vê. */
 export async function mandarDocumento(numeroId: string, token: string, para: string, link: string, nomeArquivo: string, legenda = ''): Promise<string | null> {
   const document: { link: string; filename?: string; caption?: string } = { link }
