@@ -29,6 +29,7 @@ import { escreverLembrete, MODELO_PADRAO, responder, type Ferramentas, type Turn
 import { BOAS_VINDAS, VIDEO_TUTORIAL_CAMINHO, VIDEO_TUTORIAL_LEGENDA, VIDEO_TUTORIAL_MARCA, videoTutorialJaEnviado, deveMandarBoasVindas, deveEncaminharMidia, falhaTecnicaRepetida, orientacaoContraRepeticao, pediuAvaliacaoGratis, respostaDireta, respostaInicialLead } from './triagem.ts'
 import { baixarAudioMeta } from './audio.ts'
 import { diasDoTeste, etapaDoTeste, MARCA_TESTE, textoDoTeste, type EtapaTeste } from './teste.ts'
+import { MARCA_RESULTADO, resultadoPronto, textoResultado } from './resultado.ts'
 import { baixarFotoMeta } from './fotos.ts'
 import { assinaturaValida, lerAviso, mandarBotaoUrl, mandarDocumento, mandarImagem, mandarModelo, mandarVideo, mandarTexto, marcarLidaDigitando, type EcoDoCelular, type MensagemRecebida } from './whatsapp.ts'
 
@@ -859,9 +860,57 @@ async function enviarAgendadas(token: string) {
   }
 }
 
+/**
+ * Resultado da avaliação na hora: quando a página do convite guardou a leitura completa das 4 fotos,
+ * o robô manda a nota e os pontos principais e convida para o teste do Aluno Pro.
+ * Leitura incompleta continua com a equipe (revisão no painel). Uma vez por avaliação.
+ */
+async function mandarResultadosAvaliacao(token: string) {
+  const { data } = await banco
+    .from('avaliacoes_whatsapp')
+    .select('conversa_id, nome, analise, enviado_em')
+    .is('resultado_enviado_em', null)
+    .not('analise', 'is', null)
+    .gte('enviado_em', daquiHoras(-20))
+    .order('enviado_em')
+    .limit(20)
+  for (const a of (data ?? []) as { conversa_id: string; nome: string | null; analise: { completa?: unknown; score?: unknown; pontos?: unknown } | null; enviado_em: string }[]) {
+    try {
+      if (!resultadoPronto(a.analise)) continue
+      const { data: c } = await banco.from('whatsapp_conversas').select('id, telefone, numero_id, ultima_entrada_em, motivo_humano').eq('id', a.conversa_id).maybeSingle()
+      if (!c) continue
+      // Fora da janela de 24 horas do WhatsApp a mensagem livre não chega: fica com a equipe.
+      if (!c.ultima_entrada_em || new Date(c.ultima_entrada_em).getTime() < Date.now() - 23.5 * 3600_000) continue
+      // Se alguém da equipe já respondeu depois do envio, o robô não se mete.
+      const { count: daEquipe } = await banco.from('whatsapp_mensagens').select('id', { count: 'exact', head: true }).eq('conversa_id', c.id).eq('autor', 'humano').gt('criado_em', a.enviado_em)
+      if ((daEquipe ?? 0) > 0) continue
+      const numeroId = c.numero_id || Deno.env.get('WHATSAPP_NUMERO_ID') || ''
+      if (!numeroId) continue
+      const { data: marcou } = await banco.from('avaliacoes_whatsapp').update({ resultado_enviado_em: new Date().toISOString() }).eq('conversa_id', a.conversa_id).is('resultado_enviado_em', null).select('conversa_id')
+      if (!marcou?.length) continue
+      const { data: config } = await banco.from('config_cobranca').select('dias_gratis').maybeSingle()
+      const pontos = Array.isArray(a.analise.pontos) ? a.analise.pontos.filter((p): p is string => typeof p === 'string') : []
+      const texto = textoResultado(a.nome ?? '', a.analise.score, pontos, Number(config?.dias_gratis ?? 0))
+      const id = await mandarTexto(numeroId, token, c.telefone, texto)
+      if (!id) {
+        await banco.from('avaliacoes_whatsapp').update({ resultado_enviado_em: null }).eq('conversa_id', a.conversa_id)
+        continue
+      }
+      await guardar(c.id, 'robo', `${MARCA_RESULTADO} ${texto}`, id)
+      // O robô volta a atender para levar ao teste do Aluno Pro, a não ser que a equipe tenha assumido por outro motivo.
+      if (c.motivo_humano === 'Avaliação de postura recebida') {
+        await banco.from('whatsapp_conversas').update({ atendimento: 'robo', humano_ate: null, motivo_humano: '' }).eq('id', c.id).eq('motivo_humano', 'Avaliação de postura recebida')
+      }
+    } catch (e) {
+      console.error('Resultado da avaliação', a.conversa_id, e)
+    }
+  }
+}
+
 async function tarefas() {
   const token = Deno.env.get('WHATSAPP_TOKEN')
   if (!token) return
+  await mandarResultadosAvaliacao(token).catch((e) => console.error('Resultados da avaliação', e))
   await enviarAgendadas(token).catch((e) => console.error('Agendadas', e))
   await avisarPixPagos(token).catch((e) => console.error('Pix pagos', e))
   await mandarMensagensDoTeste(token).catch((e) => console.error('Testes do Aluno Pro', e))
