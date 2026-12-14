@@ -137,3 +137,49 @@
 .convite-avaliacao > .botao-sec {
   margin-top: .75rem;
 }
+
+.convite-avaliacao .convite-nota {
+  display: grid;
+  justify-items: center;
+  gap: .1rem;
+  margin: 1.2rem 0 1.6rem;
+  padding: 1.4rem 1rem;
+  border-radius: 1.2rem;
+  background: #051f2f;
+  border: 1px solid #36f29455;
+  text-align: center;
+}
+
+.convite-nota strong {
+  font-size: clamp(3.4rem, 16vw, 4.6rem);
+  line-height: 1;
+  color: #36f294;
+  font-weight: 800;
+}
+
+.convite-nota span {
+  color: #9fb3c2;
+  font-weight: 600;
+}
+
+.convite-nota p {
+  margin: .5rem 0 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.convite-avaliacao h2 {
+  font-size: 1.2rem;
+  margin: 1.6rem 0 .5rem;
+}
+
+.convite-avaliacao .convite-pontos {
+  margin: 0;
+  padding-left: 1.2rem;
+  line-height: 1.8;
+}
+
+.convite-avaliacao .convite-aviso {
+  font-size: .9rem;
+  color: #9fb3c2;
+}

@@ -5,6 +5,8 @@ import { Logo } from './components/Logo'
 import { PostureAssessment } from './components/PostureAssessment'
 import { supabase } from './nuvem/cliente'
 import type { Assessment } from './pose/types'
+import { textoPontuacao } from './relatorio/conteudo'
+import { linkVoltarWhatsApp, resumoConvite, type ResumoConvite } from './relatorio/resultadoConvite'
 import './index.css'
 import './avaliacao-convite.css'
 
@@ -22,6 +24,7 @@ function AvaliacaoConvite() {
   const [autorizou, setAutorizou] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [avaliacao, setAvaliacao] = useState<Assessment | null>(null)
+  const [resultado, setResultado] = useState<ResumoConvite | null>(null)
 
   useEffect(() => {
     if (!valido) return
@@ -54,6 +57,14 @@ function AvaliacaoConvite() {
         setErro('Não foi possível enviar. Tente novamente. Se o convite expirou, peça outro pelo WhatsApp.')
         return
       }
+      // Resultado na hora: guarda a leitura automática e o robô manda a nota no WhatsApp.
+      let resumo: ResumoConvite | null = null
+      try { resumo = resumoConvite(avaliacao.views) } catch { resumo = null }
+      if (resumo) {
+        const guardou = await supabase.rpc('avaliacao_whatsapp_resultado', { p_convite: convite, p_analise: resumo }).then(({ data }) => data === true, () => false)
+        if (!guardou) resumo = null
+      }
+      setResultado(resumo?.completa ? resumo : null)
       setAvaliacao(null)
       setEtapa('enviado')
     } catch {
@@ -94,17 +105,32 @@ function AvaliacaoConvite() {
           <label className="convite-opcao"><input type="checkbox" checked={adulto} onChange={(e) => setAdulto(e.target.checked)} required /> Tenho 18 anos ou mais.</label>
           <button className="botao grande" type="submit">Ir para as fotos <span aria-hidden="true">→</span></button>
         </form>
-        <p className="convite-retorno">Depois, nossa equipe retorna pelo WhatsApp com o relatório.</p>
+        <p className="convite-retorno">Assim que você enviar, sua nota de 0 a 100 aparece aqui e no WhatsApp.</p>
       </>}
       {etapa === 'revisao' && <>
-        <h1>Enviar para revisão</h1>
-        <p>As quatro fotos, seu nome e seu objetivo serão enviados à equipe do FormaCerta para preparar a avaliação e devolver o relatório na sua conversa do WhatsApp.</p>
+        <h1>Enviar avaliação</h1>
+        <p>As quatro fotos, seu nome e seu objetivo serão enviados ao FormaCerta para calcular a sua avaliação, mostrar o resultado aqui e mandá-lo na sua conversa do WhatsApp. A equipe também pode revisar as fotos e preparar o relatório completo.</p>
         <label className="convite-opcao"><input type="checkbox" checked={autorizou} onChange={(e) => setAutorizou(e.target.checked)} disabled={enviando} /> Autorizo o envio das fotos e informações para essa finalidade.</label>
         <p><a href="../privacidade.html" target="_blank" rel="noreferrer">Política de privacidade</a></p>
         <button className="botao grande" type="button" disabled={!autorizou || enviando} onClick={() => void enviar()}>{enviando ? 'Enviando…' : 'Enviar avaliação'}</button>
         <button className="botao-sec" type="button" disabled={enviando} onClick={() => { setAvaliacao(null); setEtapa('fotos') }}>Refazer fotos</button>
       </>}
-      {etapa === 'enviado' && <>
+      {etapa === 'enviado' && resultado?.score != null && <>
+        <h1>Sua avaliação está pronta</h1>
+        <div className="convite-nota" role="status">
+          <strong>{resultado.score}</strong><span>de 100</span>
+          <p>{textoPontuacao(resultado.score)}</p>
+        </div>
+        {resultado.pontos.length > 0
+          ? <><h2>Os pontos que mais pedem atenção</h2><ul className="convite-pontos">{resultado.pontos.map((p) => <li key={p}>{p}</li>)}</ul></>
+          : <p>Nenhum desvio importante apareceu nas fotos.</p>}
+        <p className="convite-aviso">Triagem pelas fotos, não diagnóstico médico. Não substitui a avaliação de um profissional.</p>
+        <h2>Agora veja seu exercício em vídeo</h2>
+        <p>No Aluno Pro, você grava o agachamento, o app conta as repetições e mostra onde ajustar.</p>
+        <a className="botao grande" href={linkVoltarWhatsApp()}>Voltar para o WhatsApp <span aria-hidden="true">→</span></a>
+        <p className="convite-retorno">Seu resultado também chega na conversa do WhatsApp em alguns minutos.</p>
+      </>}
+      {etapa === 'enviado' && resultado?.score == null && <>
         <h1>Avaliação recebida</h1>
         <p>Vamos revisar suas fotos. A equipe do FormaCerta retorna com o relatório na mesma conversa do WhatsApp.</p>
       </>}
