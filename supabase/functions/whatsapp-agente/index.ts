@@ -312,21 +312,21 @@ function ferramentas(c: Conversa, extras: Extra[] = [], imagens: Imagem[] = [], 
       c.ultimo_reenvio_em=agora
       return true
     },
-    async gerarCadastro(nome,email,senha) {
+    async gerarCadastro(nome,email) {
       // A reserva de identidade é atômica no Auth: nunca reutiliza conta existente.
-      const {data:novo,error:erroNovo}=await banco.auth.admin.createUser({email,password:senha,email_confirm:false,user_metadata:{nome,papel:'aluno'}})
+      const {data:novo,error:erroNovo}=await banco.auth.admin.createUser({email,email_confirm:false,user_metadata:{nome,papel:'aluno'}})
       if(erroNovo || !novo.user) return {erro:true}
-      const {data,error}=await banco.auth.admin.generateLink({type:'signup',email,password:senha,options:{data:{nome,papel:'aluno'},redirectTo:APP}})
+      const {data,error}=await banco.auth.admin.generateLink({type:'recovery',email,options:{redirectTo:APP}})
       if(error || !data.properties?.action_link || data.user?.id !== novo.user.id) return {criado:true,erro:true}
       return {criado:true,link:data.properties.action_link}
     },
-    async enviarAcesso(email,senha,link) {
+    async enviarAcesso(email,link) {
       const chave=Deno.env.get('RESEND_API_KEY')
       if(!chave) return false
       try {
         const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${chave}`,'Content-Type':'application/json'},body:JSON.stringify({
           from:Deno.env.get('EMAIL_REMETENTE') || 'FormaCerta <avisos@formacerta.app.br>',to:[email],subject:'Seu acesso ao FormaCerta',
-          html:`<p>Você solicitou uma conta de aluno pelo atendimento do FormaCerta.</p><p><a href="${escapar(link)}">Confirmar meu e-mail</a></p><p>Depois da confirmação e da liberação do cadastro, entre em ${escapar(APP)}.</p><p>Login: ${escapar(email)}<br>Senha inicial: ${escapar(senha)}</p><p>Para escolher outra senha, use Esqueci a senha no app. Não envie sua senha no WhatsApp.</p>`
+          html:`<p>Você solicitou uma conta de aluno pelo atendimento do FormaCerta.</p><p><a href="${escapar(link)}">Confirmar e-mail e definir minha senha</a></p><p>Use este link para escolher sua senha no FormaCerta. Se ele expirar, entre em ${escapar(APP)} e use Esqueci a senha. Não compartilhe o link nem sua senha.</p>`
         })})
         return r.ok
       } catch {return false}
@@ -338,9 +338,9 @@ function ferramentas(c: Conversa, extras: Extra[] = [], imagens: Imagem[] = [], 
   })
   return {
     ...acesso,
-    async criarAcessoAluno(nome,email,confirmacao,autorizou) {
-      if(!cadastroAutorizadoNoHistorico(historico,nome,email)) return {criado:false,motivo:'Ainda falta registrar nome completo, duas mensagens com o e-mail e a autorização explícita após explicar a criação da conta e enviar a política de privacidade. Peça a informação que falta, uma de cada vez.'}
-      return await acesso.criarAcessoAluno(nome,email,confirmacao,autorizou)
+    async criarAcessoAluno(nome,email,autorizou) {
+      if(!cadastroAutorizadoNoHistorico(historico,nome,email)) return {criado:false,motivo:'Confira nome e último e-mail informado. Mostre esse e-mail na proposta de conta gratuita de aluno, explique termos, dados de saúde no primeiro acesso e privacidade, e peça a resposta AUTORIZO. Não peça nova digitação do e-mail.'}
+      return await acesso.criarAcessoAluno(nome,email,autorizou)
     },
     async enviarAvaliacaoGratis() {
       return await enviarConviteAvaliacao(c,Deno.env.get('WHATSAPP_TOKEN')!)

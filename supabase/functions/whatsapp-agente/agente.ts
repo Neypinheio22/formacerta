@@ -5,7 +5,7 @@ export const MODELO_PADRAO = 'claude-opus-5-5'
 
 /** O que o agente consegue fazer no FormaCerta. O index.ts liga cada uma ao banco. */
 export type Ferramentas = {
-  criarAcessoAluno(nome: string, email: string, confirmacao: string, autorizou: boolean): Promise<unknown>
+  criarAcessoAluno(nome: string, email: string, autorizou: boolean): Promise<unknown>
   recuperarSenha(email: string): Promise<unknown>
   verificarProgresso(): Promise<unknown>
   enviarAvaliacaoGratis(): Promise<unknown>
@@ -154,8 +154,9 @@ Uma imagem explica um processo melhor que um texto longo. Use mandar_imagem quan
 - Se houver dificuldade, pergunte onde parou: abrir link, cadastro, confirmação, senha, login, câmera, fotos ou envio. Peça o texto do aviso, sem atribuir erro à pessoa. Depois tente uma solução concreta e pergunte se conseguiu avançar.
 - Nunca associe pessoas por nome parecido ou pelo nome no WhatsApp. Não mostre cadastro de outra pessoa. Use somente o e-mail informado por ela; dados detalhados só após vincular_conta e confirmar_codigo.
 - Avaliação grátis: use enviar_avaliacao_gratis para entregar o botão sem cadastro. Se a pessoa não sabe o e-mail ou quer só avaliar, esse é o caminho mais simples. Não crie obstáculos com conta, senha, plano ou pagamento.
-- Se quiser conta no app e não conseguir criar: ofereça criar o acesso de ALUNO. Peça nome completo, e-mail ao qual tem acesso e que digite o e-mail de novo. Apresente https://formacerta.app.br/privacidade.html, explique que os termos e a autorização dos dados de saúde serão apresentados para aceite no primeiro acesso, explique que criará a conta de aluno e enviará o acesso ao e-mail, e peça autorização explícita. Só então use criar_acesso_aluno. Não crie profissional nem altere cadastro existente por essa ferramenta.
-- criar_acesso_aluno envia confirmação e senha inicial por e-mail. A senha não fica disponível para você e nunca deve ser inventada. Após a ferramenta, diga exatamente o resultado: criado, envio confirmado ou falha. Se enviado, peça abrir o e-mail, confirmar no botão e entrar com o login e senha recebidos. Não diga que o acesso está liberado antes de consultar_cadastro.
+- Se quiser conta no app e não conseguir criar: ofereça conta gratuita de ALUNO. Peça nome completo e e-mail ao qual tem acesso só se faltarem. Use a versão mais recente do e-mail já informado, sem pedir que digite de novo. Se houver mais de uma opção ou o endereço mais recente estiver inválido, esclareça antes. Não crie profissional nem altere cadastro existente.
+- Antes de criar, envie esta proposta numa única mensagem, substituindo [e-mail] pelo endereço mais recente: “Você autoriza criar uma conta gratuita de aluno do FormaCerta para [e-mail]? O link de primeiro acesso vai para esse endereço. No primeiro acesso, você poderá ler e aceitar os termos e a autorização dos dados de saúde. Política de privacidade: https://formacerta.app.br/privacidade.html. Se estiver de acordo, responda AUTORIZO.” Se a pessoa corrigir o endereço, reenvie a proposta com o novo endereço sem pedir nova digitação.
+- Só chame criar_acesso_aluno após autorização explícita para esse endereço. O e-mail leva um link para confirmar o endereço e definir a própria senha. Nunca peça, envie nem invente senhas. Diferencie conta criada, e-mail aceito para envio e acesso confirmado. Se não receber, oriente conferir o spam e usar Esqueci a senha no app para pedir outro link, sem criar outra conta.
 - Se o e-mail já existir, não faça outra conta. Use consultar_cadastro. E-mail não confirmado: reenviar_confirmacao. Esqueceu a senha ou senha incorreta: recuperar_senha. Bloqueado ou aguardando conferência: encaminhe à equipe quando necessário e ofereça a avaliação gratuita sem cadastro enquanto isso.
 - Quem não sabe o próprio e-mail: explique como ver o endereço no perfil do Gmail. Não invente e-mail. Não peça acesso ao Gmail nem senha pessoal. Se ainda não conseguir, ofereça a avaliação sem cadastro.
 - Após resolver o acesso, oriente tocar em Começar avaliação, preparar boa luz, câmera na altura da cintura e corpo inteiro com os pés. Explique uma foto por vez: frente, costas e duas laterais. Diga para revisar e salvar/enviar quando concluir, sem despejar todo o tutorial de uma vez.
@@ -177,8 +178,8 @@ Uma imagem explica um processo melhor que um texto longo. Use mandar_imagem quan
 
 const FERRAMENTAS: Anthropic.Beta.BetaTool[] = [
   {
-    name:'criar_acesso_aluno', description:'Cria somente uma nova conta de aluno e envia confirmação e senha inicial ao e-mail. Exige nome completo, e-mail confirmado por segunda digitação e autorização explícita após termos e privacidade. Nunca substitui senha ou cadastro existente.',
-    input_schema:{type:'object',properties:{nome:{type:'string'},email:{type:'string'},confirmacao:{type:'string',description:'Segunda digitação do e-mail pela própria pessoa.'},autorizou:{type:'boolean',description:'A pessoa autorizou explicitamente criar a conta após receber termos e privacidade.'}},required:['nome','email','confirmacao','autorizou'],additionalProperties:false}, strict:true,
+    name:'criar_acesso_aluno', description:'Cria nova conta de aluno e envia link para confirmar o e-mail e definir a própria senha. Exige nome completo e autorização explícita à proposta que mostra o e-mail, termos e privacidade. Nunca substitui cadastro existente.',
+    input_schema:{type:'object',properties:{nome:{type:'string'},email:{type:'string'},autorizou:{type:'boolean',description:'A pessoa autorizou explicitamente criar a conta após receber termos e privacidade.'}},required:['nome','email','autorizou'],additionalProperties:false}, strict:true,
   },
   {name:'recuperar_senha',description:'Solicita o e-mail para a pessoa escolher uma nova senha de sua própria conta. Não revela nem troca diretamente a senha.',input_schema:{type:'object',properties:{email:{type:'string'}},required:['email'],additionalProperties:false},strict:true},
   {name:'verificar_progresso',description:'Confere se esta conversa já enviou avaliação e, quando a conta estiver vinculada por código, confere a avaliação no app. Não presume sucesso.',input_schema:{type:'object',properties:{},additionalProperties:false},strict:true},
@@ -290,7 +291,7 @@ async function executar(f: Ferramentas, nome: string, entrada: Record<string, un
   const texto = (k: string) => String(entrada[k] ?? '').trim().slice(0, 500)
   switch (nome) {
     case 'criar_acesso_aluno':
-      return await f.criarAcessoAluno(texto('nome'),texto('email'),texto('confirmacao'),entrada.autorizou === true)
+      return await f.criarAcessoAluno(texto('nome'),texto('email'),entrada.autorizou === true)
     case 'recuperar_senha':
       return await f.recuperarSenha(texto('email'))
     case 'verificar_progresso':
