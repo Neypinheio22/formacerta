@@ -33,6 +33,48 @@ export function pediuCadastro(mensagem: string): boolean {
     /^(?:cadastro|criar conta|fazer cadastro)(?:[?.!\s]*)$/.test(texto)
 }
 
+/** Usa a última intervenção do robô para distinguir etapas da avaliação, sem presumir recebimento. */
+export function triagemEtapaAvaliacao(historico: TurnoTriagem[]): { tipo: 'resposta'; texto: string } | { tipo: 'verificar_envio' } | null {
+  const ultimo = historico.at(-1)
+  const anterior = historico.at(-2)
+  if (ultimo?.autor !== 'entrada' || anterior?.autor !== 'robo') return null
+  const texto = normalizar(ultimo.texto).replace(/[.!?]+$/, '').trim().replace(/\s+/g,' ')
+  const antes = normalizar(anterior.texto)
+  const etapa = /\b(?:avaliacao (?:postural|de postura|gratis|gratuita)|enviar avaliacao|(?:as |nas )?(?:4|quatro) fotos|foto da frente|botao (?:da|de) avaliacao)\b/.test(antes)
+  const contextoBotao = /\b(?:botao|link|chrome|safari)\b/.test(antes) &&
+    historico.slice(-6,-2).some(t => t.autor === 'robo' &&
+      /\b(?:avaliacao gratis|avaliacao postural|botao da avaliacao|enviar avaliacao)\b/.test(normalizar(t.texto)))
+  if (!etapa && !contextoBotao) return null
+  const dizer = (texto: string) => ({ tipo: 'resposta' as const, texto })
+  if (/^(?:e )?(?:quanto(?: custa| e| fica)?|qual (?:e )?o (?:valor|preco)|tem custo|e pago)$/.test(texto) &&
+      !/\b(?:aluno pro|assinatura|mensalidade|pagamento)\b/.test(antes)) {
+    return dizer('A avaliação postural é grátis. Não precisa pagar nem criar conta.')
+  }
+  if (/^(?:pode(?: me)? (?:md|manda|mandar|enviar)|posso (?:mandar|enviar)|como (?:mando|envio)) (?:as |minhas )?fotos(?: aqui)?$/.test(texto)) {
+    return dizer('Você quer ver exemplos das quatro poses ou quer saber onde enviar suas fotos?')
+  }
+  if (/^(?:que botao|qual botao|cade o botao|nao (?:vi|achei|encontro|vejo|to vendo) (?:o )?botao)$/.test(texto)) {
+    return dizer('É o botão *Avaliação grátis* que aparece nesta conversa. Você consegue ver esse botão aí?')
+  }
+  if (/^(?:(?:o )?(?:botao|link) )?(?:nao abre|nao abriu|nao funciona|nao ta indo|ta indo nao|nao vai)$/.test(texto)) {
+    if (/\b(?:chrome|safari)\b/.test(antes)) return dizer('Qual aviso aparece quando você tenta abrir o botão? Se não aparecer nada, pode me dizer isso.')
+    return dizer('Se o botão da avaliação abrir uma página dentro do WhatsApp e ela não carregar, use o menu da página para abrir no Chrome ou Safari. Se não abrir nada, que aviso aparece?')
+  }
+  if (/^(?:pront[oa]|prontinh[oa]|protinh[oa]|ja (?:mandei|enviei)|enviei|mandei|terminei|finalizei|deu certo|foi)$/.test(texto)) {
+    const envio = /\b(?:enviar avaliacao|envio|enviou|recebemos|mandou as fotos|enviar as fotos)\b/.test(antes)
+    const abertura = /\b(?:conseguiu (?:ver|abrir)|chrome|safari|tenta(?:r)? abrir)\b/.test(antes)
+    if (/^(?:foi|deu certo)$/.test(texto) && abertura) return dizer('Na página da avaliação, quando terminar as fotos, toque em *Enviar avaliação*.')
+    if (envio) return { tipo: 'verificar_envio' }
+  }
+  return null
+}
+
+export function mensagemStatusAvaliacao(status: 'recebida' | 'pendente' | 'indisponivel'): string {
+  if (status === 'recebida') return 'Confirmei aqui: sua avaliação entrou no sistema.'
+  if (status === 'indisponivel') return 'Não consegui conferir o envio agora. A página mostrou alguma confirmação depois que você tocou em *Enviar avaliação*?'
+  return 'Aqui ainda não apareceu o envio. Você conseguiu tocar em *Enviar avaliação* no fim da página? Se deu erro, me diga o que apareceu.'
+}
+
 /** Responde aos pedidos mais comuns sem reiniciar o atendimento. */
 export function respostaDireta(historico: TurnoTriagem[]): string | null {
   const ultimo = historico.at(-1)
