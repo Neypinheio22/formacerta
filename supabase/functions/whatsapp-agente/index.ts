@@ -26,7 +26,7 @@ import { cadastroAutorizadoNoHistorico, ferramentasAcesso } from './acesso.ts'
 import Anthropic from 'npm:@anthropic-ai/sdk@1.4.0'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { escreverLembrete, MODELO_PADRAO, responder, type Ferramentas, type Turno } from './agente.ts'
-import { BOAS_VINDAS, VIDEO_TUTORIAL_CAMINHO, VIDEO_TUTORIAL_LEGENDA, VIDEO_TUTORIAL_MARCA, videoTutorialJaEnviado, deveMandarBoasVindas, deveEncaminharMidia, falhaTecnicaRepetida, orientacaoContraRepeticao, pediuAvaliacaoGratis, respostaDireta, respostaInicialLead } from './triagem.ts'
+import { BOAS_VINDAS, VIDEO_TUTORIAL_CAMINHO, VIDEO_TUTORIAL_LEGENDA, VIDEO_TUTORIAL_MARCA, videoTutorialJaEnviado, deveMandarBoasVindas, deveEncaminharMidia, falhaTecnicaRepetida, orientacaoContraRepeticao, pediuAvaliacaoGratis, respostaDireta, respostaInicialLead, triagemEtapaAvaliacao, mensagemStatusAvaliacao } from './triagem.ts'
 import { baixarAudioMeta } from './audio.ts'
 import { diasDoTeste, etapaDoTeste, MARCA_TESTE, textoDoTeste, type EtapaTeste } from './teste.ts'
 import { MARCA_RESULTADO, resultadoPronto, textoResultado } from './resultado.ts'
@@ -551,6 +551,21 @@ async function tratarMensagem(m: MensagemRecebida) {
     const aviso = 'Como as tentativas não resolveram, encaminhei a dificuldade para a equipe continuar daqui. Não precisa repetir as informações que já enviou.'
     const id = await mandarTexto(m.numeroId, token, m.de, aviso)
     if (id) await guardar(c.id, 'robo', aviso, id)
+    return
+  }
+
+  const etapaAvaliacao = triagemEtapaAvaliacao(historico)
+  if (etapaAvaliacao) {
+    let resposta: string
+    if (etapaAvaliacao.tipo === 'verificar_envio') {
+      const { data, error } = await banco.from('avaliacoes_whatsapp').select('enviado_em')
+        .eq('conversa_id', c.id).maybeSingle()
+      resposta = mensagemStatusAvaliacao(error ? 'indisponivel' : data?.enviado_em ? 'recebida' : 'pendente')
+    } else {
+      resposta = etapaAvaliacao.texto
+    }
+    const id = await mandarTexto(m.numeroId, token, m.de, resposta)
+    if (id) await guardar(c.id, 'robo', resposta, id)
     return
   }
 
