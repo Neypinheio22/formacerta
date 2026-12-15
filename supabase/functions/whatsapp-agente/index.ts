@@ -30,6 +30,7 @@ import { BOAS_VINDAS, VIDEO_TUTORIAL_CAMINHO, VIDEO_TUTORIAL_LEGENDA, VIDEO_TUTO
 import { baixarAudioMeta } from './audio.ts'
 import { diasDoTeste, etapaDoTeste, MARCA_TESTE, textoDoTeste, type EtapaTeste } from './teste.ts'
 import { MARCA_RESULTADO, resultadoPronto, textoResultado } from './resultado.ts'
+import { deveLembrarConvite, LEMBRETE_CONVITE, LEMBRETE_CONVITE_ATE_HORAS, LEMBRETE_CONVITE_DE_HORAS } from './lembreteConvite.ts'
 import { baixarFotoMeta } from './fotos.ts'
 import { assinaturaValida, lerAviso, mandarBotaoUrl, mandarDocumento, mandarImagem, mandarModelo, mandarVideo, mandarTexto, marcarLidaDigitando, type EcoDoCelular, type MensagemRecebida } from './whatsapp.ts'
 
@@ -275,7 +276,7 @@ async function enviarConviteAvaliacao(c: Conversa, token: string, texto?: string
   if (data !== true) return { enviado:false, avaliacao_recebida:true, motivo:'A avaliação já foi recebida. Consulte verificar_progresso e aguarde a revisão da equipe.' }
   const url = new URL('/avaliacao-whatsapp/', APP)
   url.hash = new URLSearchParams({convite}).toString()
-  const mensagem = texto ?? 'Sua avaliação de postura é grátis. Abra o botão, preencha nome e objetivo e tire as quatro fotos com o corpo inteiro, incluindo os pés. Não precisa criar conta. Depois de enviar, a equipe revisa e continua por aqui.'
+  const mensagem = texto ?? 'Sua avaliação de postura é grátis. Abra o botão, preencha nome e objetivo e tire as quatro fotos com o corpo inteiro, incluindo os pés. Não precisa criar conta. Depois de enviar, a sua nota de 0 a 100 aparece na hora, na página e aqui no WhatsApp.'
   const id = await mandarBotaoUrl(c.numero_id,token,c.telefone,mensagem,'Avaliação grátis',url.href)
     ?? await mandarTexto(c.numero_id,token,c.telefone,`${mensagem}\n\n${url.href}`,false)
   if (!id) return {enviado:false,motivo:'A entrega pelo WhatsApp falhou. Não confirme o envio.'}
@@ -643,6 +644,39 @@ async function avisarPixPagos(token: string) {
   }
 }
 
+/** Lembrete do convite: quem recebeu o botão da avaliação e sumiu recebe um botão novo (uma vez). */
+async function lembrarConvites(token: string) {
+  const { data } = await banco
+    .from('whatsapp_conversas')
+    .select(`${CAMPOS_CONVERSA}, ultima_entrada_em, etapa`)
+    .eq('sem_lembretes', false)
+    .gte('ultima_entrada_em', daquiHoras(-LEMBRETE_CONVITE_ATE_HORAS))
+    .lte('ultima_entrada_em', daquiHoras(-LEMBRETE_CONVITE_DE_HORAS))
+    .order('ultima_entrada_em')
+    .limit(20)
+  for (const c of (data ?? []) as unknown as (Conversa & { ultima_entrada_em: string; etapa?: string })[]) {
+    try {
+      if (comNey(c)) continue
+      const { data: convite } = await banco.from('avaliacoes_whatsapp')
+        .select('enviado_em, expira_em, lembrete_convite_em').eq('conversa_id', c.id).maybeSingle()
+      const { data: ultima } = await banco.from('whatsapp_mensagens').select('autor').eq('conversa_id', c.id).order('id', { ascending: false }).limit(1).maybeSingle()
+      if (!deveLembrarConvite({ agora: Date.now(), ultimaEntradaEm: c.ultima_entrada_em, ultimoAutor: ultima?.autor, etapa: c.etapa, convite })) continue
+      const { count: agendadas } = await banco.from('whatsapp_agendadas').select('id', { count: 'exact', head: true }).eq('conversa_id', c.id).eq('situacao', 'agendada')
+      if ((agendadas ?? 0) > 0) continue
+      // Marca antes de mandar: se dois ciclos rodarem juntos, só um manda.
+      const { data: marcou } = await banco.from('avaliacoes_whatsapp')
+        .update({ lembrete_convite_em: new Date().toISOString() })
+        .eq('conversa_id', c.id).is('lembrete_convite_em', null).is('enviado_em', null)
+        .select('conversa_id')
+      if (!marcou?.length) continue
+      const r = await enviarConviteAvaliacao(c, token, LEMBRETE_CONVITE)
+      if (!r.enviado) console.error('Lembrete do convite não enviado', c.id, r.motivo)
+    } catch (e) {
+      console.error('Lembrete do convite', c.id, e)
+    }
+  }
+}
+
 /** Lembrete para quem parou de responder: perto de 24 horas (texto livre) e perto de 3 dias (modelo da Meta). */
 async function mandarLembretes(token: string) {
   // Só em horário comercial de Brasília (8h às 21h).
@@ -652,6 +686,8 @@ async function mandarLembretes(token: string) {
   const modelo = Deno.env.get('AGENTE_MODELO') || MODELO_PADRAO
   const modeloMeta = Deno.env.get('WHATSAPP_MODELO_LEMBRETE') ?? ''
   const idioma = Deno.env.get('WHATSAPP_MODELO_IDIOMA') || 'pt_BR'
+
+  await lembrarConvites(token).catch((e) => console.error('Lembrete do convite', e))
 
   const tipos: { coluna: 'lembrete_24h_em' | 'lembrete_3d_em'; de: number; ate: number }[] = [{ coluna: 'lembrete_24h_em', de: 20, ate: 23.5 }]
   if (modeloMeta) tipos.push({ coluna: 'lembrete_3d_em', de: 68, ate: 96 })
