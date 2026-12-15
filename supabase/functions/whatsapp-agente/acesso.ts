@@ -3,36 +3,29 @@ export type ResultadoAcesso = Record<string, unknown>
 export type DependenciasAcesso = {
   consultar(email: string): Promise<{ existe: boolean; email_confirmado?: boolean }>
   reservarEnvio(): Promise<boolean>
-  gerarCadastro(nome: string, email: string, senha: string): Promise<{ link?: string; erro?: boolean; criado?: boolean }>
-  enviarAcesso(email: string, senha: string, link: string): Promise<boolean>
+  gerarCadastro(nome: string, email: string): Promise<{ link?: string; erro?: boolean; criado?: boolean }>
+  enviarAcesso(email: string, link: string): Promise<boolean>
   recuperar(email: string): Promise<boolean>
 }
 
-export function dadosCadastroValidos(nome: string, email: string, confirmacao: string, autorizou: boolean) {
+export function dadosCadastroValidos(nome: string, email: string, autorizou: boolean) {
   return autorizou === true && nome.trim().length >= 3 && nome.trim().length <= 120 &&
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && email.trim().length <= 254 &&
-    email.trim().toLowerCase() === confirmacao.trim().toLowerCase()
-}
-
-export function senhaInicial(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(18))
-  return 'Fc@' + Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('') + '9a'
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && email.trim().length <= 254
 }
 
 export function ferramentasAcesso(d: DependenciasAcesso) {
   return {
-    async criarAcessoAluno(nome: string, email: string, confirmacao: string, autorizou: boolean): Promise<ResultadoAcesso> {
-      if (!dadosCadastroValidos(nome,email,confirmacao,autorizou)) return { criado:false, motivo:'Peça nome completo, e-mail digitado duas vezes e autorização após apresentar os termos e a privacidade. Não use nome de outro cadastro.' }
+    async criarAcessoAluno(nome: string, email: string, autorizou: boolean): Promise<ResultadoAcesso> {
+      if (!dadosCadastroValidos(nome,email,autorizou)) return { criado:false, motivo:'Peça apenas o dado que falta: nome completo, e-mail ou autorização explícita após explicar os termos e a privacidade. Não use nome de outro cadastro.' }
       const destino=email.trim().toLowerCase()
       const conta=await d.consultar(destino)
       if (conta.existe) return { criado:false, ja_existe:true, email_confirmado:conta.email_confirmado, motivo:'A conta já existe. Não crie outra nem altere a senha. Ajude com confirmação ou recuperação de acesso.' }
       if (!await d.reservarEnvio()) return { criado:false, motivo:'Aguarde 10 minutos antes de outro envio.' }
-      const senha=senhaInicial()
-      const cadastro=await d.gerarCadastro(nome.trim(),destino,senha)
-      if (!cadastro.link || cadastro.erro) return { criado:cadastro.criado === true, acesso_enviado_por_email:false, motivo:'Não foi possível concluir o envio do acesso. Consulte o cadastro antes de repetir; se já existir, use confirmação e recuperação de senha. Encaminhe à equipe se persistir.' }
-      const enviado=await d.enviarAcesso(destino,senha,cadastro.link)
+      const cadastro=await d.gerarCadastro(nome.trim(),destino)
+      if (!cadastro.link || cadastro.erro) return { criado:cadastro.criado === true, acesso_enviado_por_email:false, motivo:'Não foi possível concluir o envio do acesso. Consulte o cadastro antes de repetir; se já existir, oriente usar Esqueci a senha no app para receber outro link. Encaminhe à equipe se persistir.' }
+      const enviado=await d.enviarAcesso(destino,cadastro.link)
       return { criado:true, acesso_enviado_por_email:enviado, login:destino, precisa_confirmar_email:true,
-        motivo:enviado ? 'O e-mail contém o botão para confirmar a conta e a senha inicial. Oriente a confirmar e entrar; depois confira a liberação. Nunca diga que já entrou ou avaliou.' : 'A conta foi criada, mas a entrega do acesso falhou. Não prometa envio. Use reenviar confirmação e recuperação de senha ou encaminhe à equipe.' }
+        motivo:enviado ? 'O e-mail com o link de primeiro acesso foi aceito para envio. Peça conferir a caixa de entrada e o spam, abrir o link e definir a própria senha no FormaCerta. Não confirme recebimento, login ou avaliação.' : 'A conta foi criada, mas a entrega do acesso falhou. Não prometa envio. Oriente usar Esqueci a senha no app para receber outro link ou encaminhe à equipe. Não crie outra conta.' }
     },
     async recuperarSenha(email: string): Promise<ResultadoAcesso> {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || email.trim().length>254) return {enviado:false,motivo:'Peça o e-mail completo.'}
@@ -43,18 +36,27 @@ export function ferramentasAcesso(d: DependenciasAcesso) {
   }
 }
 
-/** Confere a autorização nas mensagens reais, além dos parâmetros enviados pelo modelo. */
+/** Vincula a autorização explícita à última proposta e ao endereço mais recente. */
 export function cadastroAutorizadoNoHistorico(historico: {autor: string; texto: string}[], nome: string, email: string) {
+  if (!dadosCadastroValidos(nome,email,true)) return false
   const normalizar=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
+  const emails=(s:string)=>s.toLowerCase().match(/[a-z0-9.!#$%&'*+/=?^_\x60{|}~-]+@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}/g)??[]
   const ultimo=historico.at(-1)
-  if(ultimo?.autor !== 'entrada') return false
-  const resposta=normalizar(ultimo.texto)
-  if(!/^(sim\b|autorizo\b|pode (criar|fazer)\b|concordo\b)/.test(resposta) || /\b(nao|depois|ainda)\b/.test(resposta)) return false
-  const entradas=historico.filter(t=>t.autor==='entrada')
-  const emailExato=email.trim().toLowerCase()
-  const digitacoes=entradas.filter(t=>(t.texto.toLowerCase().match(/[^\s<>"'(),;:]+@[^\s<>"'(),;:]+\.[a-z]{2,}/g)??[]).some(e=>e === emailExato)).length
-  if(digitacoes<2 || !entradas.some(t=>normalizar(t.texto).includes(normalizar(nome)))) return false
-  const indice=historico.length-1
-  const pergunta=historico.slice(0,indice).filter(t=>t.autor==='robo').slice(-3).map(t=>normalizar(t.texto)).join(' ')
-  return pergunta.includes('formacerta.app.br/privacidade.html') && /\bcriar\b/.test(pergunta) && /\b(conta|cadastro)\b/.test(pergunta)
+  const proposta=historico.at(-2)
+  if(ultimo?.autor !== 'entrada' || proposta?.autor !== 'robo') return false
+  const resposta=normalizar(ultimo.texto).replace(/[.!]+$/, '').trim()
+  if(!/^(autorizo(?: a criacao(?: da conta)?)?|sim,? autorizo|sim,? pode criar|pode criar)$/.test(resposta)) return false
+  const destino=email.trim().toLowerCase()
+  const pergunta=normalizar(proposta.texto)
+  const confirmados=emails(proposta.texto)
+  if(new Set(confirmados).size !== 1 || confirmados[0] !== destino ||
+     !pergunta.includes('https://formacerta.app.br/privacidade.html') ||
+     !/\b(criar|criacao)\b/.test(pergunta) || !/\bconta (?:gratuita )?de alun[oa]\b/.test(pergunta) ||
+     !/\b(autoriza|autorizo)\b/.test(pergunta) || !/\btermos\b/.test(pergunta) ||
+     !/\bdados de saude\b/.test(pergunta) || !/\bprimeiro acesso\b/.test(pergunta)) return false
+  const entradas=historico.slice(0,-2).filter(t=>t.autor==='entrada')
+  const ultimoComEmail=entradas.filter(t=>t.texto.includes('@')).at(-1)
+  const informados=emails(ultimoComEmail?.texto??'')
+  return new Set(informados).size === 1 && informados[0] === destino &&
+    entradas.some(t=>normalizar(t.texto).includes(normalizar(nome)))
 }
