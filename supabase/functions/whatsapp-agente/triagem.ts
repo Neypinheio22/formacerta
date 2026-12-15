@@ -25,6 +25,14 @@ export function pediuAvaliacaoGratis(mensagem: string): boolean {
   return /^(?:(?:como (?:faco|fazer)|quero(?: fazer)?|gostaria de fazer|fazer) )?(?:a |minha |uma )?avaliacao(?: postural| de postura)? (?:gratis|gratuita)[.!?\s]*$/.test(texto)
 }
 
+/** Pedido explícito de nova conta, distinto de acesso ou avaliação. */
+export function pediuCadastro(mensagem: string): boolean {
+  const texto = normalizar(mensagem)
+  if (/\b(?:nao|ja)\s+(?:quero|preciso|tenho|fiz|criei|me cadastrei)\b/.test(texto)) return false
+  return /\b(?:cadastre[- ]me|me cadastre|(?:como|quero|gostaria|preciso|posso|consigo|tem como|da para)\b[^.!?\n]{0,55}\b(?:me cadastrar|me inscrever|(?:fazer|criar|abrir|iniciar) (?:(?:o|a|um|uma|meu|minha) )?(?:cadastro|conta)))\b/.test(texto) ||
+    /^(?:cadastro|criar conta|fazer cadastro)(?:[?.!\s]*)$/.test(texto)
+}
+
 /** Responde aos pedidos mais comuns sem reiniciar o atendimento. */
 export function respostaDireta(historico: TurnoTriagem[]): string | null {
   const ultimo = historico.at(-1)
@@ -32,6 +40,12 @@ export function respostaDireta(historico: TurnoTriagem[]): string | null {
 
   const texto = normalizar(ultimo.texto)
   const anterior = historico.at(-2)
+  if (pediuCadastro(ultimo.texto)) {
+    const perfilInformado = historico.some(t => t.autor === 'entrada' &&
+      /\b(?:sou|como|conta de|cadastro de) (?:alun[oa]|personal|profissional)\b/.test(normalizar(t.texto)))
+    if (perfilInformado || /\b(?:alun[oa]|profissional|personal|avaliacao|foto|senha|login|erro|problema|nao consigo|nao consegui)\b/.test(texto)) return null
+    return 'Claro! Você quer criar uma conta de aluno ou de profissional? Assim te passo o passo certo.'
+  }
   if (/^o que o formacerta analisa no meu treino[?.!\s]*$/.test(texto)) {
     return 'O FormaCerta ajuda a avaliar sua postura por fotos e conferir a execução de movimentos como o agachamento por vídeo. Você quer melhorar a execução de um exercício ou precisa de um treino montado?'
   }
@@ -106,7 +120,7 @@ export function videoTutorialJaEnviado(historico: { autor: string; texto: string
  */
 export function deveMandarBoasVindas(mensagem: string): boolean {
   const texto = normalizar(mensagem)
-  if (!texto) return false
+  if (!texto || pediuCadastro(mensagem)) return false
   if (/\b(ja (tenho|criei|fiz) ((o|a|um|uma) )?(conta|cadastro)|ja (me )?cadastrei|sou cadastrad[oa]|tenho cadastro)\b/.test(texto)) return false
   if (/\b(preco|precos|valor|valores|quanto (custa|e|fica)|plano|planos|pagamento|pagar|pix|cartao|assinatura|assinar|cadastro|senha|login|conta|e-?mail|erro|problema|nao (consigo|consegui|abre|abriu|funciona)|cancel\w*|reembolso|estorno|dor|doi|doendo|lesao|machuc\w*|cirurgia|medico|fisioterap\w*|personal|profissional|cref|meus alunos|estudio|parceria|resultado|relatorio)\b/.test(texto)) return false
   if (/\b(treino|ficha)\b.{0,30}\b(montad\w*|personalizad\w*|gluteos?|pernas?|hipertrofia|emagrec\w*|para mim)\b/.test(texto)) return false
