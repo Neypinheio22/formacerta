@@ -30,7 +30,7 @@ import { BOAS_VINDAS, VIDEO_TUTORIAL_CAMINHO, VIDEO_TUTORIAL_LEGENDA, VIDEO_TUTO
 import { baixarAudioMeta } from './audio.ts'
 import { diasDoTeste, etapaDoTeste, MARCA_TESTE, textoDoTeste, type EtapaTeste } from './teste.ts'
 import { MARCA_RESULTADO, resultadoPronto, textoResultado } from './resultado.ts'
-import { deveLembrarConvite, LEMBRETE_CONVITE, LEMBRETE_CONVITE_ATE_HORAS, LEMBRETE_CONVITE_DE_HORAS } from './lembreteConvite.ts'
+import { confirmouInteresseNaAvaliacao, deveLembrarConvite, LEMBRETE_CONVITE, LEMBRETE_CONVITE_ATE_HORAS, LEMBRETE_CONVITE_DE_HORAS } from './lembreteConvite.ts'
 import { baixarFotoMeta } from './fotos.ts'
 import { assinaturaValida, lerAviso, mandarBotaoUrl, mandarDocumento, mandarImagem, mandarModelo, mandarVideo, mandarTexto, marcarLidaDigitando, type EcoDoCelular, type MensagemRecebida } from './whatsapp.ts'
 
@@ -659,7 +659,7 @@ async function avisarPixPagos(token: string) {
   }
 }
 
-/** Lembrete do convite: quem recebeu o botão da avaliação e sumiu recebe um botão novo (uma vez). */
+/** Lembrete do convite: só para quem pediu avaliação e ainda não enviou as fotos. */
 async function lembrarConvites(token: string) {
   const { data } = await banco
     .from('whatsapp_conversas')
@@ -674,7 +674,11 @@ async function lembrarConvites(token: string) {
       if (comNey(c)) continue
       const { data: convite } = await banco.from('avaliacoes_whatsapp')
         .select('enviado_em, expira_em, lembrete_convite_em').eq('conversa_id', c.id).maybeSingle()
-      const { data: ultima } = await banco.from('whatsapp_mensagens').select('autor').eq('conversa_id', c.id).order('id', { ascending: false }).limit(1).maybeSingle()
+      const { data: mensagens, error: erroHistorico } = await banco.from('whatsapp_mensagens')
+        .select('autor, texto').eq('conversa_id', c.id).order('id', { ascending: false }).limit(12)
+      if (erroHistorico || !mensagens?.length) continue
+      const ultima = mensagens[0]
+      if (!confirmouInteresseNaAvaliacao([...mensagens].reverse())) continue
       if (!deveLembrarConvite({ agora: Date.now(), ultimaEntradaEm: c.ultima_entrada_em, ultimoAutor: ultima?.autor, etapa: c.etapa, convite })) continue
       const { count: agendadas } = await banco.from('whatsapp_agendadas').select('id', { count: 'exact', head: true }).eq('conversa_id', c.id).eq('situacao', 'agendada')
       if ((agendadas ?? 0) > 0) continue
