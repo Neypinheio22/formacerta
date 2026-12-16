@@ -30,6 +30,7 @@ import { BOAS_VINDAS, VIDEO_TUTORIAL_CAMINHO, VIDEO_TUTORIAL_LEGENDA, VIDEO_TUTO
 import { baixarAudioMeta } from './audio.ts'
 import { diasDoTeste, etapaDoTeste, MARCA_TESTE, textoDoTeste, type EtapaTeste } from './teste.ts'
 import { MARCA_RESULTADO, resultadoPronto, textoResultado } from './resultado.ts'
+import { ARQUIVO_EXEMPLO_TREINO, LEGENDA_EXEMPLO_TREINO, MARCA_EXEMPLO_TREINO, URL_EXEMPLO_TREINO, intencaoDeTreino, podeAnexarExemploTreino, primeiroPassoDeTreino } from './fluxoTreino.ts'
 import { confirmouInteresseNaAvaliacao, deveLembrarConvite, LEMBRETE_CONVITE, LEMBRETE_CONVITE_ATE_HORAS, LEMBRETE_CONVITE_DE_HORAS } from './lembreteConvite.ts'
 import { baixarFotoMeta } from './fotos.ts'
 import { assinaturaValida, lerAviso, mandarBotaoUrl, mandarDocumento, mandarImagem, mandarModelo, mandarVideo, mandarTexto, marcarLidaDigitando, type EcoDoCelular, type MensagemRecebida } from './whatsapp.ts'
@@ -569,8 +570,35 @@ async function tratarMensagem(m: MensagemRecebida) {
     return
   }
 
+  // Pedido de treino não é convite de avaliação. O PDF do exemplo é fixo, sem dados de alunos.
+  const fluxoTreino = primeiroPassoDeTreino(historico, m.texto)
+  if (fluxoTreino) {
+    const pergunta = fluxoTreino.pergunta ?? ''
+    if (fluxoTreino.intencao !== 'ajustar') {
+      const { count: exemplos, error: erroExemplos } = await banco.from('whatsapp_mensagens')
+        .select('id', { count: 'exact', head: true }).eq('conversa_id', c.id).eq('autor', 'robo')
+        .not('wa_id', 'is', null).like('texto', `${MARCA_EXEMPLO_TREINO}%`)
+      if (podeAnexarExemploTreino(fluxoTreino.intencao, (exemplos ?? 0) > 0, !erroExemplos)) {
+        const legenda = [LEGENDA_EXEMPLO_TREINO, pergunta].filter(Boolean).join('\n\n')
+        const id = await mandarDocumento(m.numeroId, token, m.de, URL_EXEMPLO_TREINO, ARQUIVO_EXEMPLO_TREINO, legenda).catch(() => null)
+        if (id) {
+          await guardar(c.id, 'robo', `${MARCA_EXEMPLO_TREINO}\n${legenda}`, id)
+          return
+        }
+      }
+    }
+    // Se o anexo não estiver disponível, ainda respondemos ao pedido, sem fingir envio.
+    const introducao = fluxoTreino.intencao === 'ajustar'
+      ? 'Posso te ajudar a encaminhar a revisão do treino.'
+      : 'No FormaCerta, a ficha tem séries, repetições e vídeos. A montagem personalizada é feita por um personal e contratada à parte do Aluno Pro.'
+    const resposta = [introducao, pergunta].filter(Boolean).join('\n\n')
+    const id = await mandarTexto(m.numeroId, token, m.de, resposta)
+    if (id) await guardar(c.id, 'robo', resposta, id)
+    return
+  }
+
   // Primeiro contato: as boas-vindas aprovadas já levam o botão da avaliação grátis.
-  if (deveMandarBoasVindas(m.texto)) {
+  if (!intencaoDeTreino(m.texto) && deveMandarBoasVindas(m.texto)) {
     const { count: respostas } = await banco.from('whatsapp_mensagens').select('id', { count: 'exact', head: true }).eq('conversa_id', c.id).in('autor', ['robo', 'humano'])
     if (respostas === 0) {
       const r = await enviarConviteAvaliacao(c, token, BOAS_VINDAS)
