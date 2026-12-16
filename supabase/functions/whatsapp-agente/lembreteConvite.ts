@@ -1,6 +1,8 @@
+import { pediuAvaliacaoGratis } from './triagem.ts'
+
 /**
  * Lembrete do convite (14/dez/2026): 57% das conversas do anúncio param depois do botão da avaliação.
- * Entre 2 e 20 horas depois da última mensagem da pessoa, se ela ainda não mandou as fotos,
+ * Entre 2 e 20 horas depois da última mensagem da pessoa, se ela demonstrou interesse e ainda não mandou as fotos,
  * o robô manda UM lembrete com um botão novo (o convite antigo é trocado pelo novo).
  * Fica antes do lembrete de 24 horas, que continua como está.
  */
@@ -14,6 +16,32 @@ export const LEMBRETE_CONVITE = [
 
 export const LEMBRETE_CONVITE_DE_HORAS = 2
 export const LEMBRETE_CONVITE_ATE_HORAS = 20
+
+type TurnoInteresse = { autor: string; texto: string | null }
+const normalizar = (texto: string | null) => (texto ?? '').toLowerCase()
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim()
+
+/** Um convite enviado pelo robô não prova que a pessoa pediu avaliação. */
+export function confirmouInteresseNaAvaliacao(historico: readonly TurnoInteresse[]): boolean {
+  const i = historico.findLastIndex(t => t.autor === 'entrada')
+  if (i < 0) return false
+  const texto = normalizar(historico[i].texto)
+  const pedido = /^(?:(?:eu )?quero(?: fazer)? |gostaria de fazer |como (?:eu )?(?:faco|fazer) |(?:posso |vou )?fazer )(?:a |minha |uma )?avaliacao(?: postural| de postura)?(?: gratis| gratuita)?[.!? ]*$/
+  if (pediuAvaliacaoGratis(texto) || pedido.test(texto) || /^avaliacao (?:postural|de postura)[.!? ]*$/.test(texto)) return true
+  const anterior = historico[i - 1]
+  if (!anterior || anterior.autor === 'entrada') return false
+  // Aceite curto só conta após uma oferta direta, não após uma pergunta de cadastro.
+  const oferta = normalizar(anterior.texto)
+  // Se a pessoa escolheu uma opção, confirme que a opção 1 do menu era avaliação.
+  if (/^1[.! ]*$/.test(texto)) {
+    return /(?:^|\n)\s*1(?:\s*[.)\-:]|\uFE0F?\u20E3)\s*(?:(?:fazer|iniciar|comecar)\s+)?(?:a\s+)?avaliacao(?: postural| de postura)? (?:gratis|gratuita)\s*[.!]?\s*$/m
+      .test((anterior.texto ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))
+  }
+  return (oferta.match(/\?/g) ?? []).length === 1 &&
+    /(?:^|[.!]\s+)(?:quer|voce quer) que eu (?:te )?(?:envie|mande) (?:o (?:botao|link) (?:da|de) avaliacao(?: postural| de postura| gratis| gratuita)?(?: para comecar)?|o botao para comecar)\?$/.test(oferta) &&
+    /\bavaliacao\b/.test(oferta) &&
+    /^(?:sim(?:,? (?:quero|pode|por favor))?|quero|pode (?:mandar|enviar))[.! ]*$/.test(texto)
+}
 
 export type SituacaoLembreteConvite = {
   agora: number
