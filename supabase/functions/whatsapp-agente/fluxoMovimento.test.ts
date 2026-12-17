@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { cicloDeMovimento, respostaSobreMovimento } from './fluxoMovimento'
 import { deveMandarBoasVindas, esclarecerPedido, escolheuAvaliacaoDepoisDeEsclarecer, pediuAvaliacaoGratis, respostaDireta, type TurnoTriagem } from './triagem'
-import { intencaoDeTreino } from './fluxoTreino'
+import { anexoDeFichaGluteos, cicloTreinoGluteos, intencaoDeTreino, respostaTreinoGluteos, RESPOSTA_FICHA_GLUTEOS } from './fluxoTreino'
 
 const entrada = (texto: string): TurnoTriagem => ({ autor: 'entrada', texto })
 const robo = (texto: string): TurnoTriagem => ({ autor: 'robo', texto })
@@ -81,5 +81,39 @@ describe('transições entre assuntos', () => {
       expect(deveMandarBoasVindas(texto)).toBe(false)
       expect(esclarecerPedido([entrada(texto)])).toBeNull()
     }
+  })
+})
+
+describe('sequência de atendimento validada', () => {
+  it('orienta sobre treinar corretamente sem convite de avaliação', () => {
+    const resposta = responder('Como faço pra treinar corretamente?')
+    expect(resposta).toContain('qual é o exercício')
+    expect(resposta?.includes('avaliação')).toBe(false)
+  })
+  it('muda para o objetivo de glúteos, usa a academia já informada e encaminha print com legenda', () => {
+    const inicio = entrada('Como faço pra treinar corretamente?')
+    const explicou = robo(respostaSobreMovimento([inicio])!)
+    const meta = entrada('Eu quero aumentar os meus glúteos')
+    const etapa1 = [inicio, explicou, meta]
+    expect(respostaSobreMovimento(etapa1)).toBeNull()
+    const local = respostaTreinoGluteos(etapa1)!
+    expect(local).toContain('em casa ou na academia')
+    const etapa2 = [...etapa1, robo(local), entrada('Eu treino na academia e não tô vendo resultado')]
+    const ficha = respostaTreinoGluteos(etapa2)!
+    expect(ficha).toContain('Quais exercícios')
+    expect(ficha.includes('em casa ou na academia')).toBe(false)
+    expect(cicloTreinoGluteos([...etapa2, robo(ficha)])).toBe(true)
+    expect(anexoDeFichaGluteos('image', [...etapa2, robo(ficha), entrada('Te mandei minha ficha')])).toBe(true)
+    expect(anexoDeFichaGluteos('document', [...etapa2, robo(ficha), entrada('Minha ficha')])).toBe(true)
+    expect(anexoDeFichaGluteos('image', [...etapa2, robo(ficha), entrada('Fotos da avaliação')])).toBe(false)
+    expect(respostaTreinoGluteos([entrada('Treino na academia'), robo('Qual é seu objetivo?'), meta])).toContain('Quais exercícios')
+    expect(anexoDeFichaGluteos('video', [...etapa2, robo(ficha), entrada('agacha')])).toBe(false)
+    expect(RESPOSTA_FICHA_GLUTEOS).toContain('equipe conferir')
+    expect(RESPOSTA_FICHA_GLUTEOS.includes('analisei')).toBe(false)
+    expect(cicloTreinoGluteos([...etapa2, robo(ficha), entrada('Quero fazer minha avaliação grátis')])).toBe(false)
+  })
+  it('não usa o roteiro de glúteos para encaminhar qualquer imagem ou responder dor', () => {
+    expect(anexoDeFichaGluteos('image', [robo('Envie as fotos de avaliação'), entrada('Fotos')])).toBe(false)
+    expect(respostaTreinoGluteos([entrada('Quero aumentar os glúteos mas sinto dor')])).toBeNull()
   })
 })
