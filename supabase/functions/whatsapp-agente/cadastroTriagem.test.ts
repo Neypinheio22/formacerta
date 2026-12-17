@@ -22,7 +22,8 @@ describe('pedidos de cadastro não disparam o convite da avaliação', () => {
 
   it('preserva avaliação explícita, saudação e suporte a conta existente', () => {
     expect(pediuAvaliacaoGratis('Como faço minha avaliação grátis?')).toBe(true)
-    expect(deveMandarBoasVindas('Oi')).toBe(true)
+    expect(deveMandarBoasVindas('Oi')).toBe(false)
+    expect(respostaDireta([entrada('Oi')])).toBe('Oi! Como posso te ajudar hoje?')
     for (const texto of ['Já tenho cadastro', 'Não quero me cadastrar', 'Quero saber a situação do meu cadastro']) {
       expect(pediuCadastro(texto)).toBe(false)
       expect(respostaDireta([entrada(texto)])).not.toBe(resposta)
