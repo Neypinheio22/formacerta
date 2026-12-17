@@ -50,3 +50,44 @@ export function primeiroPassoDeTreino(historico: TurnoTriagem[], mensagem: strin
 export function podeAnexarExemploTreino(intencao: IntencaoTreino, jaEnviado: boolean, historicoDisponivel: boolean): boolean {
   return historicoDisponivel && intencao !== 'ajustar' && !jaEnviado
 }
+
+const LOCAL_GLUTEOS = 'Você treina em casa ou na academia?'
+const FICHA_GLUTEOS = 'Quais exercícios você faz hoje para glúteos? Se for mais fácil, pode mandar um print da ficha sem seus dados pessoais.'
+const objetivoGluteos = /\b(?:aumentar|crescer|ganhar (?:massa|volume)|desenvolver|fortalecer|hipertrofia)\b.{0,45}\b(?:gluteos?|bumbum)\b/
+const academia = /\b(?:na academia|em academia)\b/
+const casa = /\b(?:em casa|treino caseiro)\b/
+
+export function respostaTreinoGluteos(historico: readonly TurnoTriagem[]): string | null {
+  const ultimo = historico.at(-1)
+  if (ultimo?.autor !== 'entrada') return null
+  const s = normalizar(ultimo.texto)
+  if (/\b(?:nao quero|dor|doi|lesao|machuc\w*|erro|login|senha|preco|quanto|avaliacao|execucao|pix|pagamento|assinar|cancel\w*|cadastro|demonstracao)\b/.test(s)) return null
+  const anterior = historico.at(-2)
+  const abrindo = objetivoGluteos.test(s)
+  const respondendoLocal = anterior?.autor === 'robo' && anterior.texto.endsWith(LOCAL_GLUTEOS) &&
+    (academia.test(s) || casa.test(s) || /^(?:academia|casa)[.!?]*$/.test(s))
+  if (!abrindo && !respondendoLocal) return null
+  const entradaLocal = /^(academia|casa)[.!?]*$/.exec(s)
+  const localAnterior = historico.slice(-6, -1).findLast(t => t.autor === 'entrada' && /\btrein\w*\b.{0,25}\b(?:na academia|em academia|em casa)\b/.test(normalizar(t.texto)))
+  const local = academia.test(s) || casa.test(s) ? s : entradaLocal?.[1] ?? normalizar(localAnterior?.texto ?? '')
+  const treinaAcademia = academia.test(local) || local === 'academia'
+  const treinaEmCasa = casa.test(local) || local === 'casa'
+  if (treinaAcademia) return 'Entendi. Como você já treina na academia e quer desenvolver os glúteos, vamos olhar primeiro o que você já faz. ' + FICHA_GLUTEOS
+  if (treinaEmCasa) return 'Entendi. Como você treina em casa, vamos olhar primeiro o que você já faz. ' + FICHA_GLUTEOS
+  return 'Entendi, seu objetivo é desenvolver os glúteos. ' + LOCAL_GLUTEOS
+}
+
+/** Só promete encaminhar a conversa quando o pedido da ficha veio do próprio bot. */
+export function anexoDeFichaGluteos(tipo: string, historico: readonly TurnoTriagem[]): boolean {
+  const anterior = historico.at(-2)
+  const ultima = historico.at(-1)
+  return (tipo === 'image' || tipo === 'document') && ultima?.autor === 'entrada' &&
+    !/\b(?:avaliacao (?:de postura|postural|gratis)|fotos (?:da|de) avaliacao)\b/.test(normalizar(ultima.texto)) &&
+    anterior?.autor === 'robo' && anterior.texto.endsWith(FICHA_GLUTEOS)
+}
+export const RESPOSTA_FICHA_GLUTEOS = 'Recebi seu anexo e encaminhei a conversa para a equipe conferir a ficha com foco nos glúteos: exercícios, frequência e progressão de carga. Por enquanto, não precisa reenviar.'
+
+export function cicloTreinoGluteos(historico: readonly TurnoTriagem[]): boolean {
+  const ultimaEntrada = historico.findLastIndex(t => t.autor === 'entrada')
+  return ultimaEntrada >= 0 && respostaTreinoGluteos(historico.slice(0, ultimaEntrada + 1)) !== null
+}
