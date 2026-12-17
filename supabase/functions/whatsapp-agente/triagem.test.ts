@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BOAS_VINDAS, deveMandarBoasVindas, deveEncaminharAudio, deveEncaminharMidia, falhaTecnicaRepetida, orientacaoContraRepeticao, pediuAvaliacaoGratis, recebeuEmailParaAcesso, respostaDireta, respostaInicialLead, videoTutorialJaEnviado, VIDEO_TUTORIAL_MARCA, type TurnoTriagem } from './triagem'
+import { BOAS_VINDAS, cicloDeSaudacao, deveMandarBoasVindas, deveEncaminharAudio, deveEncaminharMidia, falhaTecnicaRepetida, orientacaoContraRepeticao, pediuAvaliacaoGratis, recebeuEmailParaAcesso, respostaDireta, respostaInicialLead, videoTutorialJaEnviado, VIDEO_TUTORIAL_MARCA, type TurnoTriagem } from './triagem'
 
 const entrada = (texto: string): TurnoTriagem => ({ autor: 'entrada', texto })
 const robo = (texto: string): TurnoTriagem => ({ autor: 'robo', texto })
@@ -122,7 +122,7 @@ describe('continuidade do atendimento', () => {
   it('responde à saudação e depois à intenção específica', () => {
     const oi = entrada('Oi')
     const saudacao = respostaDireta([oi])
-    expect(saudacao).toContain('avaliação postural grátis, os planos')
+    expect(saudacao).toBe('Oi! Como posso te ajudar hoje?')
     const conversa = [oi, robo(saudacao!)]
     expect(respostaDireta([...conversa, entrada('Aprendendo fazer agachamento')])).toContain('Ver vídeo')
     expect(respostaDireta([...conversa, entrada('Fazer avaliação')])).toBeNull()
@@ -140,8 +140,8 @@ it('oferece o convite no pedido direto de avaliação gratuita', () => {
 })
 
 describe('boas-vindas do primeiro contato', () => {
-  it('manda o botão para saudação, interesse e dor do funil', () => {
-    for (const t of ['Oi', 'Olá! Posso ter mais informações sobre isso?', 'Treino sozinha e não sei se faço certo.', 'Quero fazer minha avaliação grátis', 'Bom dia']) {
+  it('manda o botão somente quando a avaliação foi solicitada', () => {
+    for (const t of ['Quero fazer minha avaliação grátis', 'Bom dia, quero fazer minha avaliação grátis', 'Quero fazer a avaliação postural']) {
       expect(deveMandarBoasVindas(t)).toBe(true)
     }
     expect(BOAS_VINDAS).toContain('Sua primeira avaliação postural é grátis')
@@ -159,5 +159,20 @@ describe('vídeo tutorial da avaliação', () => {
   it('reconhece quando o vídeo já foi enviado na conversa', () => {
     expect(videoTutorialJaEnviado([{ autor: 'robo', texto: `${VIDEO_TUTORIAL_MARCA} Veja como tirar as fotos.` }])).toBe(true)
     expect(videoTutorialJaEnviado([{ autor: 'entrada', texto: VIDEO_TUTORIAL_MARCA }, { autor: 'robo', texto: 'Oi!' }])).toBe(false)
+  })
+})
+
+describe('saudação sem oferta', () => {
+  it.each(['Bom dia', 'Bom dia!', 'Oi, bom dia! 😊', 'Bom dia, tudo bem?'])('retorna apenas saudação e pergunta aberta: %s', texto => {
+    expect(deveMandarBoasVindas(texto)).toBe(false)
+    expect(respostaDireta([entrada(texto)])).toBe('Bom dia! Como posso te ajudar hoje?')
+    expect(cicloDeSaudacao([entrada(texto), robo('Bom dia! Como posso te ajudar hoje?')])).toBe(true)
+  })
+  it('preserva a conversa em andamento e não perde um pedido na mesma frase', () => {
+    expect(respostaDireta([entrada('Quero montar um treino'), robo('Você treina em casa ou na academia?'), entrada('Boa tarde')])).toBe('Boa tarde! Quer continuar de onde paramos ou falar de outro assunto?')
+    expect(deveMandarBoasVindas('Bom dia, quero fazer minha avaliação grátis')).toBe(true)
+    expect(cicloDeSaudacao([entrada('Bom dia, quero fazer minha avaliação grátis')])).toBe(false)
+    expect(deveMandarBoasVindas('Bom dia! Quero montar um treino')).toBe(false)
+    expect(deveMandarBoasVindas('Quero saber mais')).toBe(false)
   })
 })

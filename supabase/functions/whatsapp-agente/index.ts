@@ -26,11 +26,12 @@ import { cadastroAutorizadoNoHistorico, ferramentasAcesso } from './acesso.ts'
 import Anthropic from 'npm:@anthropic-ai/sdk@1.4.0'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { escreverLembrete, MODELO_PADRAO, responder, type Ferramentas, type Turno } from './agente.ts'
-import { BOAS_VINDAS, VIDEO_TUTORIAL_CAMINHO, VIDEO_TUTORIAL_LEGENDA, VIDEO_TUTORIAL_MARCA, videoTutorialJaEnviado, deveMandarBoasVindas, deveEncaminharMidia, falhaTecnicaRepetida, orientacaoContraRepeticao, pediuAvaliacaoGratis, respostaDireta, respostaInicialLead, triagemEtapaAvaliacao, mensagemStatusAvaliacao } from './triagem.ts'
+import { BOAS_VINDAS, VIDEO_TUTORIAL_CAMINHO, VIDEO_TUTORIAL_LEGENDA, VIDEO_TUTORIAL_MARCA, videoTutorialJaEnviado, deveMandarBoasVindas, cicloDeSaudacao, esclarecerPedido, escolheuAvaliacaoDepoisDeEsclarecer, deveEncaminharMidia, falhaTecnicaRepetida, orientacaoContraRepeticao, pediuAvaliacaoGratis, respostaDireta, respostaInicialLead, triagemEtapaAvaliacao, mensagemStatusAvaliacao } from './triagem.ts'
+import { cicloDeMovimento, respostaSobreMovimento } from './fluxoMovimento.ts'
 import { baixarAudioMeta } from './audio.ts'
 import { diasDoTeste, etapaDoTeste, MARCA_TESTE, textoDoTeste, type EtapaTeste } from './teste.ts'
 import { MARCA_RESULTADO, resultadoPronto, textoResultado } from './resultado.ts'
-import { ARQUIVO_EXEMPLO_TREINO, LEGENDA_EXEMPLO_TREINO, MARCA_EXEMPLO_TREINO, URL_EXEMPLO_TREINO, intencaoDeTreino, podeAnexarExemploTreino, primeiroPassoDeTreino } from './fluxoTreino.ts'
+import { ARQUIVO_EXEMPLO_TREINO, LEGENDA_EXEMPLO_TREINO, MARCA_EXEMPLO_TREINO, URL_EXEMPLO_TREINO, anexoDeFichaGluteos, cicloTreinoGluteos, intencaoDeTreino, podeAnexarExemploTreino, primeiroPassoDeTreino, respostaTreinoGluteos, RESPOSTA_FICHA_GLUTEOS } from './fluxoTreino.ts'
 import { confirmouInteresseNaAvaliacao, deveLembrarConvite, LEMBRETE_CONVITE, LEMBRETE_CONVITE_ATE_HORAS, LEMBRETE_CONVITE_DE_HORAS } from './lembreteConvite.ts'
 import { baixarFotoMeta } from './fotos.ts'
 import { assinaturaValida, lerAviso, mandarBotaoUrl, mandarDocumento, mandarImagem, mandarModelo, mandarVideo, mandarTexto, marcarLidaDigitando, type EcoDoCelular, type MensagemRecebida } from './whatsapp.ts'
@@ -519,11 +520,21 @@ async function tratarMensagem(m: MensagemRecebida) {
   const { data: agora } = await banco.from('whatsapp_conversas').select('atendimento').eq('id', c.id).single()
   if (agora?.atendimento === 'humano') return
 
+  const { data: linhas } = await banco
+    .from('whatsapp_mensagens')
+    .select('autor, texto')
+    .eq('conversa_id', c.id)
+    .gte('criado_em', daquiHoras(-72))
+    .order('id', { ascending: false })
+    .limit(30)
+  const historico = ((linhas ?? []) as Turno[]).reverse()
+
   // Não inventar leitura de mídia: interrompe a repetição e pede atendimento humano.
-  if (deveEncaminharMidia(m.tipo, m.texto)) {
+  const fichaGluteos = anexoDeFichaGluteos(m.tipo, historico)
+  if (fichaGluteos || deveEncaminharMidia(m.tipo, m.texto)) {
     const audio = m.tipo === 'audio'
-    await passarParaHumano(c, audio ? 'áudio sem transcrição' : 'mídia para conferir', `A pessoa enviou ${ROTULO_TIPO[m.tipo] ?? 'uma mídia'}. Conferir o conteúdo original e a etapa do atendimento; não pedir reenvio sem verificar.`)
-    const aviso = audio
+    await passarParaHumano(c, fichaGluteos ? 'revisão de ficha: glúteos' : audio ? 'áudio sem transcrição' : 'mídia para conferir', `A pessoa enviou ${ROTULO_TIPO[m.tipo] ?? 'uma mídia'}. Conferir o conteúdo original e a etapa do atendimento; não pedir reenvio sem verificar.`)
+    const aviso = fichaGluteos ? RESPOSTA_FICHA_GLUTEOS : audio
       ? 'Recebi seu áudio e encaminhei para a equipe conferir. Você pode aguardar por aqui; não precisa reenviar.'
       : 'Recebi seu arquivo e encaminhei para a equipe conferir e te ajudar no próximo passo. Você pode aguardar por aqui; não precisa reenviar.'
     const enviadoId = await mandarTexto(m.numeroId, token, m.de, aviso)
@@ -538,20 +549,27 @@ async function tratarMensagem(m: MensagemRecebida) {
     return
   }
 
-  const { data: linhas } = await banco
-    .from('whatsapp_mensagens')
-    .select('autor, texto')
-    .eq('conversa_id', c.id)
-    .gte('criado_em', daquiHoras(-72))
-    .order('id', { ascending: false })
-    .limit(30)
-  const historico = ((linhas ?? []) as Turno[]).reverse()
 
   if (falhaTecnicaRepetida(historico)) {
     await passarParaHumano(c, 'dificuldade técnica persistente', historico.slice(-6).map((t) => `${t.autor}: ${t.texto}`).join('\n').slice(0, 2000))
     const aviso = 'Como as tentativas não resolveram, encaminhei a dificuldade para a equipe continuar daqui. Não precisa repetir as informações que já enviou.'
     const id = await mandarTexto(m.numeroId, token, m.de, aviso)
     if (id) await guardar(c.id, 'robo', aviso, id)
+    return
+  }
+
+  const perguntaDeTriagem = esclarecerPedido(historico)
+  if (perguntaDeTriagem) {
+    const id = await mandarTexto(m.numeroId, token, m.de, perguntaDeTriagem)
+    if (id) await guardar(c.id, 'robo', perguntaDeTriagem, id)
+    return
+  }
+
+  // Análise da execução e demonstração nunca iniciam o convite de postura.
+  const movimento = respostaSobreMovimento(historico)
+  if (movimento) {
+    const id = await mandarTexto(m.numeroId, token, m.de, movimento)
+    if (id) await guardar(c.id, 'robo', movimento, id)
     return
   }
 
@@ -567,6 +585,13 @@ async function tratarMensagem(m: MensagemRecebida) {
     }
     const id = await mandarTexto(m.numeroId, token, m.de, resposta)
     if (id) await guardar(c.id, 'robo', resposta, id)
+    return
+  }
+
+  const treinoGluteos = respostaTreinoGluteos(historico)
+  if (treinoGluteos) {
+    const id = await mandarTexto(m.numeroId, token, m.de, treinoGluteos)
+    if (id) await guardar(c.id, 'robo', treinoGluteos, id)
     return
   }
 
@@ -607,7 +632,7 @@ async function tratarMensagem(m: MensagemRecebida) {
     }
   }
 
-  if (pediuAvaliacaoGratis(m.texto)) {
+  if (pediuAvaliacaoGratis(m.texto) || escolheuAvaliacaoDepoisDeEsclarecer(historico)) {
     const r=await enviarConviteAvaliacao(c,token)
     if(r.enviado) await enviarVideoTutorial(c,token)
     if(!r.enviado) {
@@ -706,7 +731,8 @@ async function lembrarConvites(token: string) {
         .select('autor, texto').eq('conversa_id', c.id).order('id', { ascending: false }).limit(12)
       if (erroHistorico || !mensagens?.length) continue
       const ultima = mensagens[0]
-      if (!confirmouInteresseNaAvaliacao([...mensagens].reverse())) continue
+      const historico = [...mensagens].reverse() as Turno[]
+      if (cicloDeSaudacao(historico) || cicloDeMovimento(historico) || cicloTreinoGluteos(historico) || !confirmouInteresseNaAvaliacao(historico)) continue
       if (!deveLembrarConvite({ agora: Date.now(), ultimaEntradaEm: c.ultima_entrada_em, ultimoAutor: ultima?.autor, etapa: c.etapa, convite })) continue
       const { count: agendadas } = await banco.from('whatsapp_agendadas').select('id', { count: 'exact', head: true }).eq('conversa_id', c.id).eq('situacao', 'agendada')
       if ((agendadas ?? 0) > 0) continue
@@ -761,8 +787,10 @@ async function mandarLembretes(token: string) {
         const ja = c[tipo.coluna]
         if (ja && ja >= c.ultima_entrada_em) continue
         // Só se a última mensagem foi do robô (a pessoa não respondeu depois).
-        const { data: ultima } = await banco.from('whatsapp_mensagens').select('autor').eq('conversa_id', c.id).order('id', { ascending: false }).limit(1).maybeSingle()
-        if (ultima?.autor !== 'robo') continue
+        const { data: linhas, error: erroHistorico } = await banco.from('whatsapp_mensagens').select('autor, texto').eq('conversa_id', c.id).order('id', { ascending: false }).limit(30)
+        if (erroHistorico || !linhas?.length || linhas[0].autor !== 'robo') continue
+        const historico = (linhas as Turno[]).reverse()
+        if (cicloDeSaudacao(historico) || cicloDeMovimento(historico) || cicloTreinoGluteos(historico)) continue
         const { data: marcou } = await banco
           .from('whatsapp_conversas')
           .update({ [tipo.coluna]: new Date().toISOString() })
@@ -771,8 +799,6 @@ async function mandarLembretes(token: string) {
           .select('id')
         if (!marcou?.length) continue
 
-        const { data: linhas } = await banco.from('whatsapp_mensagens').select('autor, texto').eq('conversa_id', c.id).order('id', { ascending: false }).limit(30)
-        const historico = ((linhas ?? []) as Turno[]).reverse()
         const texto = await escreverLembrete(cliente, modelo, historico, c.nome, await contextoDaConta(c))
         if (!texto) continue
         const numeroId = c.numero_id || Deno.env.get('WHATSAPP_NUMERO_ID') || ''
