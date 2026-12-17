@@ -25,6 +25,9 @@ export function respostaSobreMovimento(historico: readonly TurnoTriagem[]): stri
   if (antes.endsWith(AJUDA) && /^(?:nao|nao quero|agora nao|nao obrigado|nao obrigada|vou pensar)[.!?\s]*$/.test(texto)) {
     return 'Tudo bem! Se surgir alguma dúvida sobre um exercício, posso te ajudar por aqui.'
   }
+  if (/^(?:(?:como (?:e que )?)?(?:faco|fazer|posso) (?:pra |para )?)?(?:treinar|malhar) (?:corretamente|certo|do jeito certo)[.!?\s]*$/.test(texto) || /^(?:como (?:eu )?)?(?:treino|malho) (?:corretamente|certo|do jeito certo)[.!?\s]*$/.test(texto)) {
+    return 'Me diz qual é o exercício. Posso te mostrar onde ver a demonstração ou te explicar como a análise por vídeo funciona no Aluno Pro. ' + ESCOLHA
+  }
   const escolhaAtiva = antes.endsWith(ESCOLHA) || antes.endsWith('você prefere um vídeo de exemplo ou analisar a sua execução?')
   const demonstracao = /\b(?:demonstracao|como (?:eu )?(?:faco|fazer|se faz|executar)|como (?:faz|se faz) .{0,42}(?:certo|cert[oa]|corretamente)|aprend\w* (?:a )?fazer|ver (?:como|um exemplo)|ve (?:como|um exemplo)|(?:manda|mandar|envia|enviar) (?:um |o )?video (?:demonstrativo|d[eo] ))\b/.test(texto)
   const propria = /\b(?:minha execucao|meu movimento|meu video|gravar (?:meu|minha|o meu|a minha)|(?:corrig(?:ir|e|a)|avalia(?:r)?|confer(?:ir|e)|analisa(?:r)?|revisa(?:r)?) (?:o |a )?(?:meu|minha) (?:movimento|execucao|agachamento|flexao|video)|(?:se |que )?(?:eu )?(?:to|estou) (?:fazendo|treinando)(?: (?:o |a |meu |minha )?(?:agachamento|flexao|supino|exercicio|movimento))? (?:cert[oa]|errad[oa])|(?:se |que )?(?:eu )?(?:faco|treino) (?:certo|errado)|conferir (?:se|meu|minha)|quero conferir meu movimento)\b/.test(texto)
