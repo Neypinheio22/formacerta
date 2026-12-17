@@ -22,7 +22,7 @@ export function recebeuEmailParaAcesso(historico: TurnoTriagem[]): boolean {
 
 export function pediuAvaliacaoGratis(mensagem: string): boolean {
   const texto = normalizar(mensagem)
-  return /^(?:(?:como (?:faco|fazer)|quero(?: fazer)?|gostaria de fazer|fazer) )?(?:a |minha |uma )?avaliacao(?: postural| de postura)? (?:gratis|gratuita)[.!?\s]*$/.test(texto)
+  return /^(?:(?:agora|na verdade|entao)[, ]+\s*)?(?:(?:como (?:faco|fazer)|quero(?: fazer)?|gostaria de fazer|fazer) )?(?:a |minha |uma )?avaliacao(?: postural| de postura)? (?:gratis|gratuita)[.!?\s]*$/.test(texto)
 }
 
 /** Pedido explícito de nova conta, distinto de acesso ou avaliação. */
@@ -31,6 +31,38 @@ export function pediuCadastro(mensagem: string): boolean {
   if (/\b(?:nao|ja)\s+(?:quero|preciso|tenho|fiz|criei|me cadastrei)\b/.test(texto)) return false
   return /\b(?:cadastre[- ]me|me cadastre|(?:como|quero|gostaria|preciso|posso|consigo|tem como|da para)\b[^.!?\n]{0,55}\b(?:me cadastrar|me inscrever|(?:fazer|criar|abrir|iniciar) (?:(?:o|a|um|uma|meu|minha) )?(?:cadastro|conta)))\b/.test(texto) ||
     /^(?:cadastro|criar conta|fazer cadastro)(?:[?.!\s]*)$/.test(texto)
+}
+
+
+/** Dúvida genérica ou dois pedidos distintos: pergunte antes de mandar qualquer link. */
+export function esclarecerPedido(historico: readonly TurnoTriagem[]): string | null {
+  const ultimo = historico.at(-1)
+  if (ultimo?.autor !== 'entrada') return null
+  const s = normalizar(ultimo.texto).replace(/[.!?]+$/, '')
+  const postura = /\b(?:avaliacao (?:de postura|postural|gratis|gratuita)|avaliar (?:a |minha )?postura|(?:4|quatro) fotos)\b/.test(s)
+  const outroPedido = /\b(?:minha execucao|meu movimento|corrigir (?:o |meu )?(?:movimento|exercicio|agachamento)|(?:monte|montar|quero|preciso de) (?:um |meu )?treino|(?:quero|como (?:faco para|posso)) me cadastrar)\b/.test(s)
+  if (postura && outroPedido && !/\b(?:nao quero|em vez de|na verdade|agora quero)\b/.test(s)) {
+    const opcoes = [
+      /\b(?:minha execucao|meu movimento|corrigir)\b/.test(s) && 'análise do movimento por vídeo',
+      /\b(?:me cadastrar)\b/.test(s) && 'cadastro',
+      /\btreino\b/.test(s) && 'treino',
+    ].filter(Boolean)
+    return 'Por onde você quer começar: avaliação de postura por fotos ou ' + (opcoes[0] || 'treino') + '?'
+  }
+  if (!historico.some(t => t.autor !== 'entrada') &&
+      /^(?:oi[,! ]+|ola[,! ]+)?(?:me ajuda|pode me ajudar|preciso de ajuda|quero (?:saber|entender) mais|queria (?:saber|entender) mais|(?:posso ter|quero|queria) mais informacoes(?: sobre isso)?|como funciona|tenho uma duvida)$/.test(s)) {
+    return 'Claro! Você quer ajuda com avaliação de postura, treino, execução de um exercício ou com sua conta?'
+  }
+  return null
+}
+
+/** Resposta curta depois de o robô ter perguntado qual caminho seguir. */
+export function escolheuAvaliacaoDepoisDeEsclarecer(historico: readonly TurnoTriagem[]): boolean {
+  const ultima = historico.at(-1)
+  const anterior = historico.at(-2)
+  if (ultima?.autor !== 'entrada' || anterior?.autor !== 'robo') return false
+  if (!/^(?:Por onde você quer começar: avaliação de postura por fotos ou |Claro! Você quer ajuda com avaliação de postura, treino,)/.test(anterior.texto)) return false
+  return /^(?:(?:a |quero (?:a )?|pela )?avaliacao(?: de postura(?: por fotos)?| postural| gratis)?|postura|por fotos)[.!?\s]*$/.test(normalizar(ultima.texto))
 }
 
 /** Usa a última intervenção do robô para distinguir etapas da avaliação, sem presumir recebimento. */
@@ -163,6 +195,7 @@ export function videoTutorialJaEnviado(historico: { autor: string; texto: string
 export function deveMandarBoasVindas(mensagem: string): boolean {
   const texto = normalizar(mensagem)
   if (!texto || pediuCadastro(mensagem)) return false
+  if (/\b(?:(?:falar|conversar) com (?:o ney|um humano|uma pessoa|um atendente|alguem(?: da equipe)?)|atendimento humano|cancele|me cobraram|reclamacao)\b/.test(texto)) return false
   if (/\b(ja (tenho|criei|fiz) ((o|a|um|uma) )?(conta|cadastro)|ja (me )?cadastrei|sou cadastrad[oa]|tenho cadastro)\b/.test(texto)) return false
   if (/\b(preco|precos|valor|valores|quanto (custa|e|fica)|plano|planos|pagamento|pagar|pix|cartao|assinatura|assinar|cadastro|senha|login|conta|e-?mail|erro|problema|nao (consigo|consegui|abre|abriu|funciona)|cancel\w*|reembolso|estorno|dor|doi|doendo|lesao|machuc\w*|cirurgia|medico|fisioterap\w*|personal|profissional|cref|meus alunos|estudio|parceria|resultado|relatorio)\b/.test(texto)) return false
   if (/\b(treino|ficha)\b.{0,30}\b(montad\w*|personalizad\w*|gluteos?|pernas?|hipertrofia|emagrec\w*|para mim)\b/.test(texto)) return false
