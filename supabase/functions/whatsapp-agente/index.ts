@@ -26,7 +26,7 @@ import { cadastroAutorizadoNoHistorico, ferramentasAcesso } from './acesso.ts'
 import Anthropic from 'npm:@anthropic-ai/sdk@1.4.0'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { escreverLembrete, MODELO_PADRAO, responder, type Ferramentas, type Turno } from './agente.ts'
-import { BOAS_VINDAS, VIDEO_TUTORIAL_CAMINHO, VIDEO_TUTORIAL_LEGENDA, VIDEO_TUTORIAL_MARCA, videoTutorialJaEnviado, deveMandarBoasVindas, esclarecerPedido, escolheuAvaliacaoDepoisDeEsclarecer, deveEncaminharMidia, falhaTecnicaRepetida, orientacaoContraRepeticao, pediuAvaliacaoGratis, respostaDireta, respostaInicialLead, triagemEtapaAvaliacao, mensagemStatusAvaliacao } from './triagem.ts'
+import { BOAS_VINDAS, VIDEO_TUTORIAL_CAMINHO, VIDEO_TUTORIAL_LEGENDA, VIDEO_TUTORIAL_MARCA, videoTutorialJaEnviado, deveMandarBoasVindas, cicloDeSaudacao, esclarecerPedido, escolheuAvaliacaoDepoisDeEsclarecer, deveEncaminharMidia, falhaTecnicaRepetida, orientacaoContraRepeticao, pediuAvaliacaoGratis, respostaDireta, respostaInicialLead, triagemEtapaAvaliacao, mensagemStatusAvaliacao } from './triagem.ts'
 import { cicloDeMovimento, respostaSobreMovimento } from './fluxoMovimento.ts'
 import { baixarAudioMeta } from './audio.ts'
 import { diasDoTeste, etapaDoTeste, MARCA_TESTE, textoDoTeste, type EtapaTeste } from './teste.ts'
@@ -732,7 +732,7 @@ async function lembrarConvites(token: string) {
       if (erroHistorico || !mensagens?.length) continue
       const ultima = mensagens[0]
       const historico = [...mensagens].reverse() as Turno[]
-      if (cicloDeMovimento(historico) || cicloTreinoGluteos(historico) || !confirmouInteresseNaAvaliacao(historico)) continue
+      if (cicloDeSaudacao(historico) || cicloDeMovimento(historico) || cicloTreinoGluteos(historico) || !confirmouInteresseNaAvaliacao(historico)) continue
       if (!deveLembrarConvite({ agora: Date.now(), ultimaEntradaEm: c.ultima_entrada_em, ultimoAutor: ultima?.autor, etapa: c.etapa, convite })) continue
       const { count: agendadas } = await banco.from('whatsapp_agendadas').select('id', { count: 'exact', head: true }).eq('conversa_id', c.id).eq('situacao', 'agendada')
       if ((agendadas ?? 0) > 0) continue
@@ -790,7 +790,7 @@ async function mandarLembretes(token: string) {
         const { data: linhas, error: erroHistorico } = await banco.from('whatsapp_mensagens').select('autor, texto').eq('conversa_id', c.id).order('id', { ascending: false }).limit(30)
         if (erroHistorico || !linhas?.length || linhas[0].autor !== 'robo') continue
         const historico = (linhas as Turno[]).reverse()
-        if (cicloDeMovimento(historico) || cicloTreinoGluteos(historico)) continue
+        if (cicloDeSaudacao(historico) || cicloDeMovimento(historico) || cicloTreinoGluteos(historico)) continue
         const { data: marcou } = await banco
           .from('whatsapp_conversas')
           .update({ [tipo.coluna]: new Date().toISOString() })
