@@ -7,6 +7,25 @@ function normalizar(texto: string): string {
   return texto.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim()
 }
 
+/** Reconhece só cumprimentos, sem classificar cumprimentos seguidos de um pedido. */
+export function saudacaoSemPedido(mensagem: string): string | null {
+  const s = normalizar(mensagem)
+    .replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\u200D]/gu, '')
+    .replace(/[!?,.]+/g, ' ').replace(/\s+/g, ' ').trim()
+  if (!/^(?:(?:oi+|ola|opa|hey) )?(?:bom dia|boa tarde|boa noite|oi+|ola|opa|hey)(?: (?:tudo (?:bem|bom|certo)|como (?:vai|voce esta)))?$/.test(s)) return null
+  if (s.includes('bom dia')) return 'Bom dia!'
+  if (s.includes('boa tarde')) return 'Boa tarde!'
+  if (s.includes('boa noite')) return 'Boa noite!'
+  return 'Oi!'
+}
+
+export function cicloDeSaudacao(historico: readonly TurnoTriagem[]): boolean {
+  const entrada = historico.findLast(t => t.autor === 'entrada')
+  return entrada !== undefined && saudacaoSemPedido(entrada.texto) !== null
+}
+
+const tirarSaudacaoInicial = (texto: string) => texto.replace(/^(?:oi+|ola|bom dia|boa tarde|boa noite)(?:[,.!]+\s*|\s+)(?=\S)/, '')
+
 const ABERTURA_AVALIACAO = 'Sua primeira avaliação de postura é grátis 😊 Você já tem conta no FormaCerta ou quer ajuda para começar?'
 
 export function recebeuEmailParaAcesso(historico: TurnoTriagem[]): boolean {
@@ -21,7 +40,7 @@ export function recebeuEmailParaAcesso(historico: TurnoTriagem[]): boolean {
 }
 
 export function pediuAvaliacaoGratis(mensagem: string): boolean {
-  const texto = normalizar(mensagem)
+  const texto = tirarSaudacaoInicial(normalizar(mensagem))
   return /^(?:(?:agora|na verdade|entao)[, ]+\s*)?(?:(?:como (?:faco|fazer)|quero(?: fazer)?|gostaria de fazer|fazer) )?(?:a |minha |uma )?avaliacao(?: postural| de postura)? (?:gratis|gratuita)[.!?\s]*$/.test(texto)
 }
 
@@ -145,8 +164,10 @@ export function respostaDireta(historico: TurnoTriagem[]): string | null {
     return 'Dá para pagar por Pix nesta conversa depois de confirmar sua conta e o plano. Para pagar com cartão, abra *Conta → Meu plano e pagamentos* no app.'
   }
 
-  if (historico.length === 1 && /^(oi+|ola|bom dia|boa tarde|boa noite)[!.\s]*$/.test(texto)) {
-    return 'Oi! Que bom te ver por aqui 💪 Posso te ajudar com a avaliação postural grátis, os planos ou alguma dúvida do app. Qual delas?'
+  const saudacao = saudacaoSemPedido(ultimo.texto)
+  if (saudacao) {
+    const conversaEmAndamento = historico.slice(0, -1).some(t => t.autor !== 'entrada')
+    return saudacao + (conversaEmAndamento ? ' Quer continuar de onde paramos ou falar de outro assunto?' : ' Como posso te ajudar hoje?')
   }
 
   if (/^(?:(?:quero|gostaria de) )?fazer (?:a |minha )?avaliacao(?: postural| de postura)?(?: gratis| gratuita)?[!.?]*$/.test(texto)) {
@@ -187,21 +208,11 @@ export function videoTutorialJaEnviado(historico: { autor: string; texto: string
   return historico.some((t) => t.autor === 'robo' && t.texto.includes(VIDEO_TUTORIAL_MARCA))
 }
 
-/**
- * Na primeira mensagem de uma conversa nova, o robô já manda as boas-vindas com o botão
- * da avaliação grátis. Não manda quando a pessoa chega com um assunto específico
- * (preço, conta, pagamento, problema, saúde, personal, treino montado): aí o agente responde primeiro.
- */
+/** A abertura com convite só dispara quando a avaliação por fotos foi pedida. */
 export function deveMandarBoasVindas(mensagem: string): boolean {
-  const texto = normalizar(mensagem)
-  if (!texto || pediuCadastro(mensagem)) return false
-  if (/\b(?:(?:falar|conversar) com (?:o ney|um humano|uma pessoa|um atendente|alguem(?: da equipe)?)|atendimento humano|cancele|me cobraram|reclamacao)\b/.test(texto)) return false
-  if (/\b(ja (tenho|criei|fiz) ((o|a|um|uma) )?(conta|cadastro)|ja (me )?cadastrei|sou cadastrad[oa]|tenho cadastro)\b/.test(texto)) return false
-  if (/\b(preco|precos|valor|valores|quanto (custa|e|fica)|plano|planos|pagamento|pagar|pix|cartao|assinatura|assinar|cadastro|senha|login|conta|e-?mail|erro|problema|nao (consigo|consegui|abre|abriu|funciona)|cancel\w*|reembolso|estorno|dor|doi|doendo|lesao|machuc\w*|cirurgia|medico|fisioterap\w*|personal|profissional|cref|meus alunos|estudio|parceria|resultado|relatorio)\b/.test(texto)) return false
-  if (/\b(treino|ficha)\b.{0,30}\b(montad\w*|personalizad\w*|gluteos?|pernas?|hipertrofia|emagrec\w*|para mim)\b/.test(texto)) return false
-  if (/^(?:(?:eu )?(?:quero|preciso de|gostaria de) (?:um |uma )?)?treinos?[!.?\s]*$/.test(texto)) return false
-  if (/^o que o formacerta analisa no meu treino[?.!\s]*$/.test(texto)) return false
-  return true
+  const s = tirarSaudacaoInicial(normalizar(mensagem))
+  return pediuAvaliacaoGratis(mensagem) ||
+    /^(?:(?:como (?:faco|fazer)|quero(?: fazer)?|gostaria de fazer|fazer) )?(?:a |minha |uma )?avaliacao (?:postural|de postura)[.!?\s]*$/.test(s)
 }
 
 /** Resposta curta apenas para o primeiro pedido genérico de informações. */
