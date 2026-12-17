@@ -1,0 +1,79 @@
+/* FormaCerta · banner de topo com vídeo e animações (dez/2026). Usar junto com novo.css. */
+.barra-rolagem{position:fixed;top:0;left:0;height:3px;width:0;background:var(--green);z-index:50;box-shadow:0 0 12px var(--green)}
+.banner{position:relative;min-height:calc(100svh - 64px);display:flex;align-items:flex-end;overflow:hidden;isolation:isolate}
+.parede{position:absolute;inset:0;z-index:-2;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;transform:scale(1.08);animation:zoom 18s ease-in-out infinite alternate}
+.parede video{width:100%;height:100%;object-fit:cover;filter:saturate(1.1) contrast(1.05)}
+.parede video:nth-child(even){transform:translateY(-4%)}
+@keyframes zoom{to{transform:scale(1.16) translateY(-1.5%)}}
+.banner::before{content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(180deg,rgba(2,11,22,.55) 0%,rgba(2,11,22,.25) 35%,rgba(2,11,22,.92) 78%,var(--bg) 100%),
+             linear-gradient(90deg,rgba(2,11,22,.9) 0%,rgba(2,11,22,.2) 70%)}
+.banner::after{content:"";position:absolute;left:0;right:0;height:120px;top:-120px;z-index:-1;background:linear-gradient(180deg,transparent,rgba(54,242,148,.22),transparent);animation:scan 5s linear infinite}
+@keyframes scan{to{top:110%}}
+.banner .wrap{padding:40px 0 70px;position:relative}
+.banner .vazada{position:absolute;left:auto;right:-2%;top:auto;bottom:40px;transform:none;font-size:clamp(120px,22vw,340px);-webkit-text-stroke:2px rgba(54,242,148,.28);z-index:-1}
+.banner h1{font-size:clamp(40px,5.6vw,82px);line-height:.98;letter-spacing:-.05em;font-weight:800;margin:20px 0 22px;max-width:1100px}
+.banner h1 .linha{display:block;overflow:hidden}
+.banner h1 .linha>span{display:inline-block;transform:translateY(105%);animation:sobe .9s cubic-bezier(.2,.8,.2,1) forwards}
+.banner h1 .linha:nth-child(2)>span{animation-delay:.12s}
+.banner h1 .linha:nth-child(3)>span{animation-delay:.24s}
+@keyframes sobe{to{transform:none}}
+.troca{color:var(--green);display:inline-grid!important}
+.troca b{grid-area:1/1;font-weight:800;opacity:0;transform:translateY(40%);transition:opacity .45s,transform .45s}
+.troca b.on{opacity:1;transform:none}
+.troca b.sai{opacity:0;transform:translateY(-40%)}
+.banner .lead{font-size:clamp(16px,1.6vw,20px);color:#C9D6DF;max-width:560px;margin:0 0 28px;opacity:0;animation:aparece .8s .5s forwards}
+.banner .acoes,.banner .checks{opacity:0;animation:aparece .8s .7s forwards}
+@keyframes aparece{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.btn.pulsa{animation:pulsabtn 2.2s infinite}
+@keyframes pulsabtn{0%{box-shadow:0 0 0 0 rgba(54,242,148,.55),0 12px 34px -8px rgba(54,242,148,.55)}70%{box-shadow:0 0 0 16px rgba(54,242,148,0),0 12px 34px -8px rgba(54,242,148,.55)}100%{box-shadow:0 0 0 0 rgba(54,242,148,0),0 12px 34px -8px rgba(54,242,148,.55)}}
+.selo-ao-vivo{position:absolute;top:28px;right:0;display:flex;gap:10px;align-items:center;background:rgba(5,31,47,.75);backdrop-filter:blur(10px);border:1px solid rgba(54,242,148,.35);border-radius:999px;padding:8px 16px 8px 8px;font-size:13px;font-weight:600}
+.selo-ao-vivo svg{width:40px;height:40px}
+.selo-ao-vivo .arco{stroke-dasharray:107;stroke-dashoffset:107;animation:arco 3s ease-out .6s forwards}
+@keyframes arco{to{stroke-dashoffset:24}}
+.rolar{position:absolute;left:50%;bottom:16px;width:26px;height:42px;border:2px solid rgba(255,255,255,.35);border-radius:14px;transform:translateX(-50%)}
+.rolar::after{content:"";position:absolute;left:50%;top:8px;width:4px;height:8px;margin-left:-2px;border-radius:2px;background:var(--green);animation:rodinha 1.6s infinite}
+@keyframes rodinha{to{transform:translateY(14px);opacity:0}}
+.ilustra-b{position:absolute;right:18px;bottom:12px;font-size:11px;color:var(--sub)}
+/* faixa dupla inclinada */
+.faixas{position:relative;height:120px;margin:-10px 0 10px;overflow:hidden}
+.faixas .faixa{position:absolute;left:-5%;right:-5%;top:30px;transform:rotate(-2.5deg);background:var(--green);border:0}
+.faixas .faixa .trilho{color:#02170C}
+.faixas .faixa span::after{color:#02170C}
+.faixas .faixa.dois{transform:rotate(2deg);background:var(--card);top:40px;z-index:-1}
+.faixas .faixa.dois .trilho{animation-direction:reverse;color:var(--sub)}
+.faixas .faixa.dois span::after{color:var(--green)}
+/* escaneamento nas poses */
+.poses{position:relative}
+.poses::after{content:"";position:absolute;left:0;right:0;height:3px;top:0;background:var(--green);box-shadow:0 0 14px 3px rgba(54,242,148,.7);animation:varre 2.6s ease-in-out infinite alternate;border-radius:2px}
+@keyframes varre{to{top:calc(100% - 3px)}}
+/* cartões com brilho que segue o mouse */
+.item,.passo{--x:50%;--y:50%}
+.item::after,.passo::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(260px circle at var(--x) var(--y),rgba(54,242,148,.16),transparent 60%)}
+.item{position:relative}
+.item:hover::after,.passo:hover::after{opacity:1}
+/* revelação em cascata */
+.surge{transition-delay:calc(var(--i,0)*90ms)}
+.pro .foto img{animation:flutuar 5s ease-in-out infinite}
+@keyframes flutuar{50%{transform:translateY(-12px)}}
+.pro .foto::before{animation:respira 4s ease-in-out infinite}
+@keyframes respira{50%{-webkit-text-stroke-color:rgba(54,242,148,.45)}}
+@media(max-width:900px){
+  .parede{grid-template-columns:1fr}
+  .parede video:not(:first-child){display:none}
+  .parede video:first-child{transform:none}
+  .banner{min-height:calc(100svh - 64px)}
+  .banner::before{background:linear-gradient(180deg,rgba(2,11,22,.55) 0%,rgba(2,11,22,.7) 40%,rgba(2,11,22,.96) 75%,var(--bg) 100%)}
+  .mobile-cta{transition:transform .3s}
+  body.no-topo .mobile-cta{transform:translateY(110%)}
+  .banner .wrap{padding:0 0 84px}
+  .selo-ao-vivo{top:-40vh;right:0}
+  .banner .vazada{bottom:auto;top:-30vh;font-size:40vw}
+  .rolar{display:none}
+}
+@media(prefers-reduced-motion:reduce){.banner h1 .linha>span,.banner .lead,.banner .acoes,.banner .checks{transform:none;opacity:1}.selo-ao-vivo .arco{stroke-dashoffset:24}}
+/* foto com fundo próprio dentro do cartão (página do personal) */
+.pro .foto-cartao{padding:24px 24px 0}
+.pro .foto-cartao::before{content:none}
+.pro .foto-cartao img{height:460px;width:100%;max-width:360px;object-fit:cover;object-position:top;border-radius:22px 22px 0 0;-webkit-mask-image:linear-gradient(to bottom,#000 80%,transparent);mask-image:linear-gradient(to bottom,#000 80%,transparent)}
+@media(max-width:900px){.pro .foto-cartao img{height:340px}}

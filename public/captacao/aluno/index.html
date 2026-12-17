@@ -14,9 +14,11 @@
 <link rel="icon" type="image/svg+xml" href="../../icon.svg">
 <link rel="preload" href="../fontes/poppins-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../novo.css">
+<link rel="stylesheet" href="../movimento.css">
 </head>
 <body>
-<div class="fundo" aria-hidden="true"></div>
+
+<div class="fundo" aria-hidden="true"></div><div class="barra-rolagem" aria-hidden="true"></div>
 
 <header class="top"><div class="wrap">
   <a href="https://formacerta.app.br/" class="brand"><img src="../../icon.svg" alt="">Forma<span>Certa</span></a>
@@ -28,37 +30,33 @@
   </nav>
 </div></header>
 
-<section class="hero"><div class="wrap">
-  <div class="vazada" aria-hidden="true">POSTURA</div>
-  <div class="hero-texto">
+<section class="banner">
+  <div class="parede" aria-hidden="true">
+    <video src="../video/v1.mp4" poster="../video/v1.jpg" autoplay muted loop playsinline preload="auto"></video>
+    <video src="../video/v2.mp4" poster="../video/v2.jpg" autoplay muted loop playsinline preload="metadata"></video>
+    <video src="../video/v3.mp4" poster="../video/v3.jpg" autoplay muted loop playsinline preload="metadata"></video>
+    <video src="../video/v4.mp4" poster="../video/v4.jpg" autoplay muted loop playsinline preload="metadata"></video>
+  </div>
+  <div class="wrap">
+    <div class="vazada" aria-hidden="true">CERTA</div>
+    <div class="selo-ao-vivo" aria-hidden="true"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="none" stroke="#14384C" stroke-width="4"/><circle class="arco" cx="20" cy="20" r="17" fill="none" stroke="#36F294" stroke-width="4" stroke-linecap="round" transform="rotate(-90 20 20)"/></svg>Nota de postura de 0 a 100</div>
     <span class="selo">Primeira avaliação grátis</span>
-    <h1>Treinar sem ninguém olhando é <span class="verde">treinar no escuro.</span></h1>
+    <h1><span class="linha"><span>Sem ninguém olhando,</span></span><span class="linha"><span>você treina no escuro.</span></span><span class="linha"><span>Acerte o seu <span class="troca" aria-live="off"><b class="on">agachamento.</b><b>treino.</b><b>movimento.</b></span></span></span></h1>
     <p class="lead">Tire <b>4 fotos com o celular</b> e receba sua <b>nota de postura de 0 a 100</b>, os músculos para alongar e fortalecer e um plano de correção.</p>
     <div class="acoes">
-      <a class="btn" href="#formulario">Quero minha avaliação grátis →</a>
+      <a class="btn pulsa" href="#formulario">Quero minha avaliação grátis →</a>
       <a class="btn fantasma" href="#como">Ver como funciona</a>
     </div>
     <ul class="checks"><li>Direto pelo celular</li><li>Sem compromisso</li><li>Sem cartão</li></ul>
   </div>
-  <div class="hero-visual" aria-hidden="true">
-    <div class="halo"></div><div class="anel"></div>
-    <img class="atleta" src="../img/atleta-fala.webp" alt="" width="602" height="1000" fetchpriority="high">
-    <div class="flutua nota">
-      <svg viewBox="0 0 66 66"><circle cx="33" cy="33" r="28" fill="none" stroke="#14384C" stroke-width="6"/><circle cx="33" cy="33" r="28" fill="none" stroke="#36F294" stroke-width="6" stroke-linecap="round" stroke-dasharray="176" stroke-dashoffset="44" transform="rotate(-90 33 33)"/><text x="33" y="38" text-anchor="middle" fill="#F2F2F6" font-family="Poppins" font-weight="800" font-size="14">0–100</text></svg>
-      <div><small>Sua nota</small><strong>de postura<br>na hora</strong></div>
-    </div>
-    <div class="flutua fotos"><small>4 fotos</small>
-      <div class="mini4"><img src="../../aluno/pose-frente.webp" alt=""><img src="../../aluno/pose-costas.webp" alt=""><img src="../../aluno/pose-lateral-direita.webp" alt=""><img src="../../aluno/pose-lateral-esquerda.webp" alt=""></div>
-    </div>
-    <div class="flutua plano"><b>Plano de correção</b>O que alongar e o que fortalecer, no seu ritmo.</div>
-    <p class="ilustra">Imagens ilustrativas</p>
-  </div>
-</div></section>
+  <div class="rolar" aria-hidden="true"></div>
+  <p class="ilustra-b">Imagens ilustrativas</p>
+</section>
 
-<div class="faixa" aria-hidden="true"><div class="trilho">
-  <span>Treine certo</span><span>Evolua sempre</span><span>Avaliação postural</span><span>Nota de 0 a 100</span><span>Pelo celular</span><span>Primeira avaliação grátis</span>
-  <span>Treine certo</span><span>Evolua sempre</span><span>Avaliação postural</span><span>Nota de 0 a 100</span><span>Pelo celular</span><span>Primeira avaliação grátis</span>
-</div></div>
+<div class="faixas" aria-hidden="true">
+  <div class="faixa"><div class="trilho"><span>Treine certo</span><span>Evolua sempre</span><span>Avaliação postural</span><span>Nota de 0 a 100</span><span>Pelo celular</span><span>Primeira avaliação grátis</span><span>Treine certo</span><span>Evolua sempre</span><span>Avaliação postural</span><span>Nota de 0 a 100</span><span>Pelo celular</span><span>Primeira avaliação grátis</span></div></div>
+  <div class="faixa dois"><div class="trilho"><span>Agachamento</span><span>Glúteo</span><span>Postura</span><span>Alongar</span><span>Fortalecer</span><span>Evoluir</span><span>Agachamento</span><span>Glúteo</span><span>Postura</span><span>Alongar</span><span>Fortalecer</span><span>Evoluir</span></div></div>
+</div>
 
 <main>
 <section id="como" class="secao"><div class="wrap">
@@ -143,10 +141,7 @@
 </div></footer>
 
 <div class="mobile-cta"><a class="btn" href="#formulario">Quero minha avaliação grátis →</a></div>
-<script>
-(()=>{const els=document.querySelectorAll('.surge');if(!('IntersectionObserver' in window)){els.forEach(e=>e.classList.add('vis'));return}
-const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('vis');io.unobserve(e.target)}}),{threshold:.12});els.forEach(e=>io.observe(e))})();
-</script>
+<script src="../movimento.js" defer></script>
 <script src="../meta-pixel-config.js" defer></script><script src="../meta-pixel.js" defer></script><script src="../metricas.js" defer></script><script src="../formulario.js" defer></script>
 </body>
 </html>
