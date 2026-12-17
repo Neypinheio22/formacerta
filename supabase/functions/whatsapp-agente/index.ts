@@ -26,7 +26,7 @@ import { cadastroAutorizadoNoHistorico, ferramentasAcesso } from './acesso.ts'
 import Anthropic from 'npm:@anthropic-ai/sdk@1.4.0'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { escreverLembrete, MODELO_PADRAO, responder, type Ferramentas, type Turno } from './agente.ts'
-import { BOAS_VINDAS, VIDEO_TUTORIAL_CAMINHO, VIDEO_TUTORIAL_LEGENDA, VIDEO_TUTORIAL_MARCA, videoTutorialJaEnviado, deveMandarBoasVindas, deveEncaminharMidia, falhaTecnicaRepetida, orientacaoContraRepeticao, pediuAvaliacaoGratis, respostaDireta, respostaInicialLead, triagemEtapaAvaliacao, mensagemStatusAvaliacao } from './triagem.ts'
+import { BOAS_VINDAS, VIDEO_TUTORIAL_CAMINHO, VIDEO_TUTORIAL_LEGENDA, VIDEO_TUTORIAL_MARCA, videoTutorialJaEnviado, deveMandarBoasVindas, esclarecerPedido, escolheuAvaliacaoDepoisDeEsclarecer, deveEncaminharMidia, falhaTecnicaRepetida, orientacaoContraRepeticao, pediuAvaliacaoGratis, respostaDireta, respostaInicialLead, triagemEtapaAvaliacao, mensagemStatusAvaliacao } from './triagem.ts'
 import { cicloDeMovimento, respostaSobreMovimento } from './fluxoMovimento.ts'
 import { baixarAudioMeta } from './audio.ts'
 import { diasDoTeste, etapaDoTeste, MARCA_TESTE, textoDoTeste, type EtapaTeste } from './teste.ts'
@@ -556,6 +556,13 @@ async function tratarMensagem(m: MensagemRecebida) {
     return
   }
 
+  const perguntaDeTriagem = esclarecerPedido(historico)
+  if (perguntaDeTriagem) {
+    const id = await mandarTexto(m.numeroId, token, m.de, perguntaDeTriagem)
+    if (id) await guardar(c.id, 'robo', perguntaDeTriagem, id)
+    return
+  }
+
   // Análise da execução e demonstração nunca iniciam o convite de postura.
   const movimento = respostaSobreMovimento(historico)
   if (movimento) {
@@ -616,7 +623,7 @@ async function tratarMensagem(m: MensagemRecebida) {
     }
   }
 
-  if (pediuAvaliacaoGratis(m.texto)) {
+  if (pediuAvaliacaoGratis(m.texto) || escolheuAvaliacaoDepoisDeEsclarecer(historico)) {
     const r=await enviarConviteAvaliacao(c,token)
     if(r.enviado) await enviarVideoTutorial(c,token)
     if(!r.enviado) {
