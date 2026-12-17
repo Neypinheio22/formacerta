@@ -18,3 +18,9 @@
   if(parado)vids.forEach(v=>{v.removeAttribute('autoplay');v.pause()});
   else if(ban&&'IntersectionObserver' in window)new IntersectionObserver(([e])=>vids.forEach(v=>{if(e.isIntersecting){if(v.offsetParent)v.play().catch(()=>{})}else v.pause()})).observe(ban);
 }
+// Vídeos de seção (data-auto): tocam só quando aparecem na tela.
+{
+  const parado=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const vs=document.querySelectorAll('video[data-auto]');
+  if(!parado&&'IntersectionObserver' in window){const io=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target;if(e.isIntersecting){if(!v.src)v.src=v.dataset.auto;v.play().catch(()=>{})}else v.pause()}),{threshold:.25});vs.forEach(v=>io.observe(v))}
+}
