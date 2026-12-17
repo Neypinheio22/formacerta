@@ -27,6 +27,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.4.0'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { escreverLembrete, MODELO_PADRAO, responder, type Ferramentas, type Turno } from './agente.ts'
 import { BOAS_VINDAS, VIDEO_TUTORIAL_CAMINHO, VIDEO_TUTORIAL_LEGENDA, VIDEO_TUTORIAL_MARCA, videoTutorialJaEnviado, deveMandarBoasVindas, deveEncaminharMidia, falhaTecnicaRepetida, orientacaoContraRepeticao, pediuAvaliacaoGratis, respostaDireta, respostaInicialLead, triagemEtapaAvaliacao, mensagemStatusAvaliacao } from './triagem.ts'
+import { cicloDeMovimento, respostaSobreMovimento } from './fluxoMovimento.ts'
 import { baixarAudioMeta } from './audio.ts'
 import { diasDoTeste, etapaDoTeste, MARCA_TESTE, textoDoTeste, type EtapaTeste } from './teste.ts'
 import { MARCA_RESULTADO, resultadoPronto, textoResultado } from './resultado.ts'
@@ -555,6 +556,14 @@ async function tratarMensagem(m: MensagemRecebida) {
     return
   }
 
+  // Análise da execução e demonstração nunca iniciam o convite de postura.
+  const movimento = respostaSobreMovimento(historico)
+  if (movimento) {
+    const id = await mandarTexto(m.numeroId, token, m.de, movimento)
+    if (id) await guardar(c.id, 'robo', movimento, id)
+    return
+  }
+
   const etapaAvaliacao = triagemEtapaAvaliacao(historico)
   if (etapaAvaliacao) {
     let resposta: string
@@ -706,7 +715,8 @@ async function lembrarConvites(token: string) {
         .select('autor, texto').eq('conversa_id', c.id).order('id', { ascending: false }).limit(12)
       if (erroHistorico || !mensagens?.length) continue
       const ultima = mensagens[0]
-      if (!confirmouInteresseNaAvaliacao([...mensagens].reverse())) continue
+      const historico = [...mensagens].reverse() as Turno[]
+      if (cicloDeMovimento(historico) || !confirmouInteresseNaAvaliacao(historico)) continue
       if (!deveLembrarConvite({ agora: Date.now(), ultimaEntradaEm: c.ultima_entrada_em, ultimoAutor: ultima?.autor, etapa: c.etapa, convite })) continue
       const { count: agendadas } = await banco.from('whatsapp_agendadas').select('id', { count: 'exact', head: true }).eq('conversa_id', c.id).eq('situacao', 'agendada')
       if ((agendadas ?? 0) > 0) continue
@@ -761,8 +771,10 @@ async function mandarLembretes(token: string) {
         const ja = c[tipo.coluna]
         if (ja && ja >= c.ultima_entrada_em) continue
         // Só se a última mensagem foi do robô (a pessoa não respondeu depois).
-        const { data: ultima } = await banco.from('whatsapp_mensagens').select('autor').eq('conversa_id', c.id).order('id', { ascending: false }).limit(1).maybeSingle()
-        if (ultima?.autor !== 'robo') continue
+        const { data: linhas, error: erroHistorico } = await banco.from('whatsapp_mensagens').select('autor, texto').eq('conversa_id', c.id).order('id', { ascending: false }).limit(30)
+        if (erroHistorico || !linhas?.length || linhas[0].autor !== 'robo') continue
+        const historico = (linhas as Turno[]).reverse()
+        if (cicloDeMovimento(historico)) continue
         const { data: marcou } = await banco
           .from('whatsapp_conversas')
           .update({ [tipo.coluna]: new Date().toISOString() })
@@ -771,8 +783,6 @@ async function mandarLembretes(token: string) {
           .select('id')
         if (!marcou?.length) continue
 
-        const { data: linhas } = await banco.from('whatsapp_mensagens').select('autor, texto').eq('conversa_id', c.id).order('id', { ascending: false }).limit(30)
-        const historico = ((linhas ?? []) as Turno[]).reverse()
         const texto = await escreverLembrete(cliente, modelo, historico, c.nome, await contextoDaConta(c))
         if (!texto) continue
         const numeroId = c.numero_id || Deno.env.get('WHATSAPP_NUMERO_ID') || ''
