@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cicloDeMovimento, respostaSobreMovimento } from './fluxoMovimento'
-import { pediuAvaliacaoGratis, respostaDireta, type TurnoTriagem } from './triagem'
+import { deveMandarBoasVindas, esclarecerPedido, escolheuAvaliacaoDepoisDeEsclarecer, pediuAvaliacaoGratis, respostaDireta, type TurnoTriagem } from './triagem'
 import { intencaoDeTreino } from './fluxoTreino'
 
 const entrada = (texto: string): TurnoTriagem => ({ autor: 'entrada', texto })
@@ -52,4 +52,34 @@ it('não leva lembretes antigos para um novo assunto de movimento', () => {
   const resposta = respostaSobreMovimento(contexto)!
   expect(cicloDeMovimento([...contexto, robo(resposta), entrada('Agachamento'), robo('Segue o passo a passo.')])).toBe(true)
   expect(cicloDeMovimento([...contexto, robo(resposta), entrada('Como faço minha avaliação grátis?')])).toBe(false)
+})
+
+describe('transições entre assuntos', () => {
+  it('permite voltar à avaliação grátis depois de conversar sobre execução', () => {
+    const a = entrada('Quero conferir meu movimento')
+    const b = robo(respostaSobreMovimento([a])!)
+    for (const texto of ['Como faço minha avaliação grátis?', 'Agora quero fazer minha avaliação grátis', 'Na verdade, quero fazer a avaliação grátis']) {
+      const c = entrada(texto)
+      expect(esclarecerPedido([a, b, c])).toBeNull()
+      expect(respostaSobreMovimento([a, b, c])).toBeNull()
+      expect(pediuAvaliacaoGratis(texto)).toBe(true)
+      expect(cicloDeMovimento([a, b, c])).toBe(false)
+    }
+  })
+  it('pergunta qual caminho seguir para pedidos combinados e não inventa a intenção', () => {
+    expect(esclarecerPedido([entrada('Quero a avaliação grátis e quero corrigir meu agachamento')])).toContain('Por onde')
+    const pergunta = esclarecerPedido([entrada('Preciso de ajuda')])!
+    expect(pergunta).toContain('Você quer ajuda com')
+    expect(escolheuAvaliacaoDepoisDeEsclarecer([robo(pergunta), entrada('Avaliação')])).toBe(true)
+    expect(escolheuAvaliacaoDepoisDeEsclarecer([robo(pergunta), entrada('Vídeo')])).toBe(false)
+    expect(escolheuAvaliacaoDepoisDeEsclarecer([robo('Você quer assinar?'), entrada('Avaliação')])).toBe(false)
+    expect(esclarecerPedido([robo('O link da avaliação está aqui.'), entrada('Preciso de ajuda')])).toBeNull()
+    expect(esclarecerPedido([entrada('Como faço minha avaliação grátis?')])).toBeNull()
+  })
+  it('não manda convite automático para quem pede atendimento humano', () => {
+    for (const texto of ['Quero falar com alguém da equipe', 'Posso falar com o Ney?', 'Preciso de atendimento humano']) {
+      expect(deveMandarBoasVindas(texto)).toBe(false)
+      expect(esclarecerPedido([entrada(texto)])).toBeNull()
+    }
+  })
 })
