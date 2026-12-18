@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { intencaoDeTreino, podeAnexarExemploTreino, primeiroPassoDeTreino, URL_EXEMPLO_TREINO } from './fluxoTreino'
+import { intencaoDeTreino, podeAnexarExemploTreino, primeiroPassoDeTreino, respostaTreinoPorObjetivo, URL_EXEMPLO_TREINO } from './fluxoTreino'
 
 describe('atendimento de treino com ficha demonstrativa', () => {
   it.each([
@@ -60,5 +60,31 @@ describe('documento nativo no WhatsApp', () => {
         type:'document', document:{link:URL_EXEMPLO_TREINO,filename:ARQUIVO_EXEMPLO_TREINO,caption:LEGENDA_EXEMPLO_TREINO},
       })
     } finally { vi.unstubAllGlobals() }
+  })
+})
+
+describe('resposta de local preserva o objetivo da conversa', () => {
+  const pergunta = 'Você treina em casa ou na academia?'
+  const responder = (pedido: string, bot: string, local: string) => respostaTreinoPorObjetivo([
+    { autor: 'entrada', texto: pedido },
+    { autor: 'robo', texto: bot },
+    { autor: 'entrada', texto: local },
+  ])
+
+  it.each([['academia', 'na academia'], ['em casa', 'em casa']])('preserva o foco de cintura ao responder %s', (local, trecho) => {
+    expect(responder('Como eu faço pra diminuir a barriga', 'Um personal pode montar sua rotina.\n\n' + pergunta, local))
+      .toBe('Entendi, você treina ' + trecho + ' e quer reduzir a cintura. Você já segue uma ficha ou quer ajuda para montar seu treino?')
+  })
+
+  it.each(['academia', 'casa'])('preserva o foco de glúteos ao responder %s', (local) => {
+    const pedido = 'Quero aumentar meus glúteos'
+    const bot = respostaTreinoPorObjetivo([{ autor: 'entrada', texto: pedido }])
+    expect(bot).toContain(pergunta)
+    expect(responder(pedido, bot!, local)).toContain('Quais exercícios você faz hoje para glúteos?')
+  })
+
+  it('não supõe glúteos em perguntas genéricas nem impede mudança de assunto', () => {
+    expect(responder('Quero melhorar meu treino', pergunta, 'academia')).toBeNull()
+    expect(responder('Quero reduzir a cintura', pergunta, 'academia, quero fazer avaliação grátis')).toBeNull()
   })
 })

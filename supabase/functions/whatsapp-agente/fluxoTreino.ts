@@ -52,6 +52,7 @@ export function podeAnexarExemploTreino(intencao: IntencaoTreino, jaEnviado: boo
 }
 
 const LOCAL_GLUTEOS = 'Você treina em casa ou na academia?'
+const ABERTURA_GLUTEOS = 'Entendi, seu objetivo é desenvolver os glúteos. ' + LOCAL_GLUTEOS
 const FICHA_GLUTEOS = 'Quais exercícios você faz hoje para glúteos? Se for mais fácil, pode mandar um print da ficha sem seus dados pessoais.'
 const objetivoGluteos = /\b(?:aumentar|crescer|ganhar (?:massa|volume)|desenvolver|fortalecer|hipertrofia)\b.{0,45}\b(?:gluteos?|bumbum)\b/
 const academia = /\b(?:na academia|em academia)\b/
@@ -64,7 +65,7 @@ export function respostaTreinoGluteos(historico: readonly TurnoTriagem[]): strin
   if (/\b(?:nao quero|dor|doi|lesao|machuc\w*|erro|login|senha|preco|quanto|avaliacao|execucao|pix|pagamento|assinar|cancel\w*|cadastro|demonstracao)\b/.test(s)) return null
   const anterior = historico.at(-2)
   const abrindo = objetivoGluteos.test(s)
-  const respondendoLocal = anterior?.autor === 'robo' && anterior.texto.endsWith(LOCAL_GLUTEOS) &&
+  const respondendoLocal = anterior?.autor === 'robo' && anterior.texto === ABERTURA_GLUTEOS &&
     (academia.test(s) || casa.test(s) || /^(?:academia|casa)[.!?]*$/.test(s))
   if (!abrindo && !respondendoLocal) return null
   const entradaLocal = /^(academia|casa)[.!?]*$/.exec(s)
@@ -74,7 +75,23 @@ export function respostaTreinoGluteos(historico: readonly TurnoTriagem[]): strin
   const treinaEmCasa = casa.test(local) || local === 'casa'
   if (treinaAcademia) return 'Entendi. Como você já treina na academia e quer desenvolver os glúteos, vamos olhar primeiro o que você já faz. ' + FICHA_GLUTEOS
   if (treinaEmCasa) return 'Entendi. Como você treina em casa, vamos olhar primeiro o que você já faz. ' + FICHA_GLUTEOS
-  return 'Entendi, seu objetivo é desenvolver os glúteos. ' + LOCAL_GLUTEOS
+  return ABERTURA_GLUTEOS
+}
+
+/** Respostas curtas de local complementam o objetivo; não iniciam outro fluxo. */
+export function respostaTreinoPorObjetivo(historico: readonly TurnoTriagem[]): string | null {
+  const [pedido, pergunta, resposta] = historico.slice(-3)
+  if (pedido?.autor === 'entrada' && pergunta?.autor === 'robo' && resposta?.autor === 'entrada' &&
+      normalizar(pergunta.texto).endsWith(normalizar(LOCAL_GLUTEOS))) {
+    const objetivo = normalizar(pedido.texto)
+    const local = /^(?:(?:eu )?treino )?(?:(?:na|em) )?(academia|casa)[.!?]*$/.exec(normalizar(resposta.texto))?.[1]
+    if (local && /\b(?:diminuir|reduzir|perder|emagrecer|secar)\b[^.!?]{0,35}\b(?:cintura|barriga|pochete)\b/.test(objetivo) &&
+        !/\b(?:nao|dor|lesao|gluteos?|bumbum)\b/.test(objetivo)) {
+      return 'Entendi, você treina ' + (local === 'academia' ? 'na academia' : 'em casa') +
+        ' e quer reduzir a cintura. Você já segue uma ficha ou quer ajuda para montar seu treino?'
+    }
+  }
+  return respostaTreinoGluteos(historico)
 }
 
 /** Só promete encaminhar a conversa quando o pedido da ficha veio do próprio bot. */
