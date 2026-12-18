@@ -31,7 +31,7 @@ import { cicloDeMovimento, respostaSobreMovimento } from './fluxoMovimento.ts'
 import { baixarAudioMeta } from './audio.ts'
 import { diasDoTeste, etapaDoTeste, MARCA_TESTE, textoDoTeste, type EtapaTeste } from './teste.ts'
 import { MARCA_RESULTADO, resultadoPronto, textoResultado } from './resultado.ts'
-import { ARQUIVO_EXEMPLO_TREINO, LEGENDA_EXEMPLO_TREINO, MARCA_EXEMPLO_TREINO, URL_EXEMPLO_TREINO, anexoDeFichaGluteos, cicloTreinoGluteos, intencaoDeTreino, podeAnexarExemploTreino, primeiroPassoDeTreino, respostaTreinoGluteos, RESPOSTA_FICHA_GLUTEOS } from './fluxoTreino.ts'
+import { ARQUIVO_EXEMPLO_TREINO, LEGENDA_EXEMPLO_TREINO, MARCA_EXEMPLO_TREINO, URL_EXEMPLO_TREINO, anexoDeFichaGluteos, cicloTreinoGluteos, intencaoDeTreino, podeAnexarExemploTreino, primeiroPassoDeTreino, respostaTreinoPorObjetivo, RESPOSTA_FICHA_GLUTEOS } from './fluxoTreino.ts'
 import { confirmouInteresseNaAvaliacao, deveLembrarConvite, LEMBRETE_CONVITE, LEMBRETE_CONVITE_ATE_HORAS, LEMBRETE_CONVITE_DE_HORAS } from './lembreteConvite.ts'
 import { baixarFotoMeta } from './fotos.ts'
 import { assinaturaValida, lerAviso, mandarBotaoUrl, mandarDocumento, mandarImagem, mandarModelo, mandarVideo, mandarTexto, marcarLidaDigitando, type EcoDoCelular, type MensagemRecebida } from './whatsapp.ts'
@@ -588,10 +588,10 @@ async function tratarMensagem(m: MensagemRecebida) {
     return
   }
 
-  const treinoGluteos = respostaTreinoGluteos(historico)
-  if (treinoGluteos) {
-    const id = await mandarTexto(m.numeroId, token, m.de, treinoGluteos)
-    if (id) await guardar(c.id, 'robo', treinoGluteos, id)
+  const treinoPorObjetivo = respostaTreinoPorObjetivo(historico)
+  if (treinoPorObjetivo) {
+    const id = await mandarTexto(m.numeroId, token, m.de, treinoPorObjetivo)
+    if (id) await guardar(c.id, 'robo', treinoPorObjetivo, id)
     return
   }
 
