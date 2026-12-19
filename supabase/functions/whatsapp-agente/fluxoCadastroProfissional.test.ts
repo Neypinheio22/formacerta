@@ -30,3 +30,30 @@ describe('Cadastro profissional pelo WhatsApp', () => {
     expect(orientarCadastroProfissional([robo(pergunta), entrada('Quero treino'), robo('Você treina em casa ou na academia?'), entrada('Personal')])).toBeNull()
   })
 })
+
+describe('abreviaturas no aceite do vídeo profissional', () => {
+  const oferta = robo(orientarCadastroProfissional(historico)!.texto)
+  it.each(['S', 's.', 'sm'])('confirma %s antes do vídeo', (abreviatura) => {
+    const h = [...historico, oferta, entrada(abreviatura)]
+    const r = orientarCadastroProfissional(h)!
+    expect(r.video).toBe(false)
+    expect(r.texto).toContain('você quis dizer “sim, pode mandar o vídeo”?')
+    expect(orientarCadastroProfissional([...h, robo(r.texto), entrada('Sim')])?.video).toBe(true)
+    expect(orientarCadastroProfissional([...h, robo(r.texto), entrada('Não')])?.video).toBe(false)
+    expect(orientarCadastroProfissional([...h, robo(r.texto), entrada('Prefiro não receber o vídeo')])?.video).toBe(false)
+    expect(orientarCadastroProfissional([...h, robo(r.texto), entrada('Quero fazer uma avaliação postural')])).toBeNull()
+  })
+  it('S repetido não autoriza envio, mas o sim por extenso retoma o fluxo', () => {
+    const h = [...historico, oferta, entrada('S')]
+    const c = orientarCadastroProfissional(h)!
+    const h2 = [...h, robo(c.texto), entrada('S')]
+    const r = orientarCadastroProfissional(h2)!
+    expect(r.video).toBe(false)
+    expect(r.texto).toContain('por extenso')
+    expect(orientarCadastroProfissional([...h2, robo(r.texto), entrada('Sim')])?.video).toBe(true)
+  })
+  it('não interpreta S como sim fora do contexto do vídeo', () => {
+    expect(orientarCadastroProfissional([entrada('S')])).toBeNull()
+    expect(orientarCadastroProfissional([robo('Quer o link da avaliação?'), entrada('S')])).toBeNull()
+  })
+})
