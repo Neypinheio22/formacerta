@@ -42,3 +42,20 @@ describe('acesso privado à foto no CRM', () => {
     }
   })
 })
+
+describe('acesso privado a PDF e vídeo no CRM', () => {
+  it.each([['document', 'pdf'], ['video', 'mp4']])('só assina %s da mensagem recebida', async (tipo, extensao) => {
+    const midia_caminho = 'conversa-demo/12.' + extensao
+    const registro = { id: 12, conversa_id: 'conversa-demo', autor: 'entrada', midia_tipo: tipo, midia_caminho }
+    const admin = preparar('admin', registro)
+    expect((await admin.pedir()).status).toBe(200)
+    expect(admin.storage).toHaveBeenCalledWith('whatsapp-anexos-recebidos')
+    expect(admin.assinatura).toHaveBeenCalledWith(midia_caminho, 120, ...(tipo === 'document' ? [{ download: 'documento.pdf' }] : []))
+    const aluno = preparar('aluno', registro)
+    expect((await aluno.pedir()).status).toBe(403)
+    expect(aluno.storage).not.toHaveBeenCalled()
+    const caminhoTrocado = preparar('admin', { ...registro, midia_caminho: 'outra-conversa/12.' + extensao })
+    expect((await caminhoTrocado.pedir()).status).toBe(404)
+    expect(caminhoTrocado.storage).not.toHaveBeenCalled()
+  })
+})

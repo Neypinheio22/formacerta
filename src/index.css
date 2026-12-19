@@ -9568,3 +9568,79 @@ p.selo-aluno {
   height: 100%;
   background: var(--verde);
 }
+
+/* CRM: o editor ocupa espaço no cartão, nunca fica por cima dos balões. */
+.whatsapp-conversa-layout {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.whatsapp-conversa-historico {
+  max-height: 34rem;
+  max-height: min(34rem, 52dvh);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: 3px 3px 6px;
+  min-width: 0;
+  scrollbar-width: thin;
+}
+.whatsapp-caixa-movel {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.whatsapp-caixa-controles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 6px;
+}
+.whatsapp-mover-caixa, .whatsapp-ir-ultima {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--texto-sec);
+  font: inherit;
+  font-size: .75rem;
+  padding: 4px 6px;
+}
+.whatsapp-mover-caixa svg, .whatsapp-ir-ultima svg { flex: none; }
+.whatsapp-mover-caixa { touch-action: none; cursor: grab; }
+.whatsapp-mover-caixa:active { cursor: grabbing; }
+.whatsapp-ir-ultima { cursor: pointer; }
+.whatsapp-caixa-controles button:focus-visible, .whatsapp-conversa-historico:focus-visible {
+  outline: 2px solid var(--verde);
+  outline-offset: 2px;
+}
+.chat-escrever.whatsapp-editor-em-fluxo {
+  position: static;
+  inset: auto;
+  transform: none;
+  z-index: auto;
+  width: 100%;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.whatsapp-editor-em-fluxo textarea {
+  min-width: 0;
+  width: 100%;
+}
+.whatsapp-anexo-recebido {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  min-width: 0;
+}
+.whatsapp-anexo-recebido video {
+  display: block;
+  width: min(100%, 320px);
+  max-height: 18rem;
+  border-radius: 12px;
+  background: #000;
+}

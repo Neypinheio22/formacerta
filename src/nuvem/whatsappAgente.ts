@@ -69,6 +69,18 @@ export async function buscarFotoWhatsApp(mensagemId: number): Promise<{ url: str
   } catch { return { url: null, erro: 'Não foi possível abrir a foto. Verifique a conexão.' } }
 }
 
+// Fotos, PDFs e vídeos recebidos compartilham o endpoint administrativo autenticado.
+export async function buscarAnexoRecebido(mensagemId: number): Promise<{ url: string | null; erro: string | null }> {
+  try {
+    const { data, error } = await supabase.functions.invoke('whatsapp-foto', { body: { mensagem_id: mensagemId } })
+    if (error) {
+      const corpo = await (error as { context?: Response }).context?.json?.().catch(() => null)
+      return { url: null, erro: corpo?.erro || 'Não foi possível abrir o anexo.' }
+    }
+    return data?.url ? { url: data.url, erro: null } : { url: null, erro: data?.erro || 'Anexo indisponível.' }
+  } catch { return { url: null, erro: 'Não foi possível abrir o anexo. Verifique a conexão.' } }
+}
+
 /** Pausa o robô nesta conversa (você atende) ou devolve para ele. Devolve o erro, se houver. */
 export async function mudarAtendimento(conversaId: string, robo: boolean): Promise<string | null> {
   const { error } = await supabase
@@ -91,7 +103,7 @@ export async function responderConversa(conversaId: string, texto: string, anexo
 
 /** A pessoa escreveu há menos de 24 horas? (fora disso o WhatsApp não deixa responder com texto livre) */
 export function janelaAberta(msgs: MensagemWhatsApp[]): boolean {
-  const ultima = [...msgs].reverse().find((m) => m.autor === 'entrada')
+  const ultima = [...msgs].reverse().find((m) => m.autor === 'entrada' && m.midia_tipo !== 'reaction' && m.midia_tipo !== 'sticker')
   return !!ultima && Date.now() - new Date(ultima.criado_em).getTime() < 24 * 3600_000
 }
 

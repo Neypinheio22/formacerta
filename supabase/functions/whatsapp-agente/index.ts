@@ -197,10 +197,10 @@ async function abrirConversa(telefone: string, nome: string, numeroId = '', entr
 }
 
 /** Guarda a mensagem. Devolve null se ela já tinha chegado antes (a Meta repete avisos). */
-async function guardar(conversaId: string, autor: Turno['autor'], texto: string, waId: string | null): Promise<number | null> {
+async function guardar(conversaId: string, autor: Turno['autor'], texto: string, waId: string | null, midia?: { midia_tipo: string; midia_id: string | null }): Promise<number | null> {
   const { data, error } = await banco
     .from('whatsapp_mensagens')
-    .insert({ conversa_id: conversaId, autor, texto: texto.slice(0, 8000), wa_id: waId })
+    .insert({ conversa_id: conversaId, autor, texto: texto.slice(0, 8000), wa_id: waId, ...midia })
     .select('id')
     .single()
   if (error) {
@@ -482,19 +482,30 @@ async function tratarEco(eco: EcoDoCelular) {
   await banco.from('whatsapp_conversas').update({ atendimento: 'humano', humano_ate: daquiHoras(HORAS_HUMANO), motivo_humano: 'Ney respondeu pelo celular' }).eq('id', c.id)
 }
 
-const ROTULO_TIPO: Record<string, string> = { audio: 'áudio', image: 'foto', video: 'vídeo', document: 'documento', sticker: 'figurinha', location: 'localização', contacts: 'contato' }
+const ROTULO_TIPO = new Map([
+  ['audio', 'áudio'], ['image', 'foto'], ['video', 'vídeo'], ['document', 'documento'],
+  ['sticker', 'figurinha'], ['location', 'localização'], ['contacts', 'contato'],
+  ['interactive', 'interação'], ['reaction', 'reação'],
+])
+// Reações e figurinhas entram no histórico do CRM, sem atropelar uma pergunta anterior.
+const SEM_RESPOSTA = 'midia_tipo.is.null,midia_tipo.not.in.(reaction,sticker)'
 
 async function tratarMensagem(m: MensagemRecebida) {
   const token = Deno.env.get('WHATSAPP_TOKEN')
   if (!token) return console.error('WHATSAPP_TOKEN não configurado')
-  const c = await abrirConversa(m.de, m.nome, m.numeroId, true)
-  const texto = m.texto || `[Mandou ${ROTULO_TIPO[m.tipo] ?? 'uma mensagem'} que o robô não consegue ver]`
-  const minhaId = await guardar(c.id, 'entrada', texto, m.id)
+  const semResposta = m.tipo === 'reaction' || m.tipo === 'sticker'
+  const c = await abrirConversa(m.de, m.nome, m.numeroId, !semResposta)
+  const rotulo = ROTULO_TIPO.get(m.tipo) ?? 'conteúdo não disponibilizado pelo WhatsApp'
+  const anexoOuReacao = semResposta || m.tipo === 'video' || m.tipo === 'document'
+  const texto = (m.tipo === 'video' || m.tipo === 'document') && m.texto
+    ? `[Recebido: ${rotulo}] Legenda: ${m.texto}`
+    : (m.texto || `[Recebido: ${rotulo}]`)
+  const minhaId = await guardar(c.id, 'entrada', texto, m.id, anexoOuReacao ? { midia_tipo: m.tipo, midia_id: m.midiaId ?? null } : undefined)
+  if (minhaId === null || semResposta) return
   if (m.anuncioId) {
     const { error } = await banco.rpc('whatsapp_registrar_anuncio', { p_conversa: c.id, p_anuncio: m.anuncioId })
     if (error) console.error('Origem do anúncio', error.message)
   }
-  if (minhaId === null) return
   // Recebe e guarda o áudio antes de encerrar o fluxo ou transferir o atendimento.
   await salvarAudioDaMensagem(m, minhaId, c.id, token)
   await salvarFotoDaMensagem(m, minhaId, c.id, token)
@@ -516,7 +527,7 @@ async function tratarMensagem(m: MensagemRecebida) {
 
   // Quem manda várias mensagens seguidas recebe uma resposta só, para a última.
   await new Promise((r) => setTimeout(r, ESPERA_MS))
-  const { data: ultima } = await banco.from('whatsapp_mensagens').select('id').eq('conversa_id', c.id).eq('autor', 'entrada').order('id', { ascending: false }).limit(1).single()
+  const { data: ultima } = await banco.from('whatsapp_mensagens').select('id').eq('conversa_id', c.id).eq('autor', 'entrada').or(SEM_RESPOSTA).order('id', { ascending: false }).limit(1).single()
   if (ultima?.id !== minhaId) return
   const { data: agora } = await banco.from('whatsapp_conversas').select('atendimento').eq('id', c.id).single()
   if (agora?.atendimento === 'humano') return
@@ -526,16 +537,25 @@ async function tratarMensagem(m: MensagemRecebida) {
     .select('autor, texto')
     .eq('conversa_id', c.id)
     .gte('criado_em', daquiHoras(-72))
+    .or(SEM_RESPOSTA)
     .order('id', { ascending: false })
     .limit(30)
   const historico = ((linhas ?? []) as Turno[]).reverse()
 
-  // Não inventar leitura de mídia: interrompe a repetição e pede atendimento humano.
+  if (m.tipo === 'location' || m.tipo === 'contacts') {
+    const aviso = m.tipo === 'location' ? 'Recebi uma localização. Como posso te ajudar com ela?' : 'Recebi um cartão de contato. Como posso te ajudar com ele?'
+    const id = await mandarTexto(m.numeroId, token, m.de, aviso)
+    if (id) await guardar(c.id, 'robo', aviso, id)
+    return
+  }
+
+  // Não inventar leitura de mídia: encaminha quando não pode conferir o conteúdo.
+  const semConteudoDaMeta = !m.texto.trim() && !['audio', 'image', 'video', 'document'].includes(m.tipo)
   const fichaGluteos = anexoDeFichaGluteos(m.tipo, historico)
-  if (fichaGluteos || deveEncaminharMidia(m.tipo, m.texto)) {
+  if (fichaGluteos || deveEncaminharMidia(m.tipo, m.texto) || m.tipo === 'video' || m.tipo === 'document' || semConteudoDaMeta) {
     const audio = m.tipo === 'audio'
-    await passarParaHumano(c, fichaGluteos ? 'revisão de ficha: glúteos' : audio ? 'áudio sem transcrição' : 'mídia para conferir', `A pessoa enviou ${ROTULO_TIPO[m.tipo] ?? 'uma mídia'}. Conferir o conteúdo original e a etapa do atendimento; não pedir reenvio sem verificar.`)
-    const aviso = fichaGluteos ? RESPOSTA_FICHA_GLUTEOS : audio
+    if (!semConteudoDaMeta) await passarParaHumano(c, fichaGluteos ? 'revisão de ficha: glúteos' : audio ? 'áudio sem transcrição' : 'mídia para conferir', `A pessoa enviou ${rotulo}. Conferir o conteúdo original e a etapa do atendimento; não pedir reenvio sem verificar.`)
+    const aviso = semConteudoDaMeta ? 'O WhatsApp não disponibilizou o conteúdo dessa mensagem aqui. Você pode me dizer por texto o que precisa?' : fichaGluteos ? RESPOSTA_FICHA_GLUTEOS : audio
       ? 'Recebi seu áudio e encaminhei para a equipe conferir. Você pode aguardar por aqui; não precisa reenviar.'
       : 'Recebi seu arquivo e encaminhei para a equipe conferir e te ajudar no próximo passo. Você pode aguardar por aqui; não precisa reenviar.'
     const enviadoId = await mandarTexto(m.numeroId, token, m.de, aviso)
