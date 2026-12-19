@@ -33,13 +33,14 @@ export function orientarCadastroProfissional(historico: readonly TurnoTriagem[])
   if (conversaDoVideo && /^(?:s|sm)[.!?\s]*$/.test(texto)) {
     return { texto: confirmouAbreviatura ? PEDIR_POR_EXTENSO : CONFIRMAR_ABREVIATURA, video: false }
   }
-  if (conversaDoVideo && /^(?:nao|nao obrigado|nao obrigada|agora nao|sem video)[.!\s]*$/.test(texto)) {
+  if (conversaDoVideo && (/^(?:nao|nao obrigado|nao obrigada|agora nao|sem video)[.!\s]*$/.test(texto)
+      || /\b(?:nao (?:quero|preciso|mande|envie|receber)|prefiro (?:nao|sem))\b/.test(texto))) {
     return { texto: SEM_VIDEO, video: false }
   }
   if (/^nao\b/.test(texto)) return null
   const pedidoExplicito = cadastro.test(texto) && profissional.test(texto)
   const confirmouPerfil = perfilProfissional.test(texto) && perguntaPerfil(pergunta)
-  const pediuVideoDepoisDaOferta = conversaDoVideo && (respostaSim.test(texto) || pedeVideo.test(texto) || (confirmouAbreviatura && /^(?:isso|isso mesmo|correto)[.!\s]*$/.test(texto)))
+  const pediuVideoDepoisDaOferta = conversaDoVideo && (respostaSim.test(texto) || (ofertaAtiva && pedeVideo.test(texto)) || (confirmouAbreviatura && /^(?:isso|isso mesmo|correto)[.!\s]*$/.test(texto)))
 
   if (pediuVideoDepoisDaOferta || (pedidoExplicito && pedeVideo.test(texto))) return { texto: ORIENTACAO, video: true }
   if (pedidoExplicito || confirmouPerfil) return { texto: ORIENTACAO + '\n\n' + OFERTA, video: false }
