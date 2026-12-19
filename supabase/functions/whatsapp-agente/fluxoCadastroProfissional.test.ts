@@ -40,6 +40,7 @@ describe('abreviaturas no aceite do vídeo profissional', () => {
     expect(r.texto).toContain('você quis dizer “sim, pode mandar o vídeo”?')
     expect(orientarCadastroProfissional([...h, robo(r.texto), entrada('Sim')])?.video).toBe(true)
     expect(orientarCadastroProfissional([...h, robo(r.texto), entrada('Não')])?.video).toBe(false)
+    expect(orientarCadastroProfissional([...h, robo(r.texto), entrada('Prefiro não receber o vídeo')])?.video).toBe(false)
     expect(orientarCadastroProfissional([...h, robo(r.texto), entrada('Quero fazer uma avaliação postural')])).toBeNull()
   })
   it('S repetido não autoriza envio, mas o sim por extenso retoma o fluxo', () => {
