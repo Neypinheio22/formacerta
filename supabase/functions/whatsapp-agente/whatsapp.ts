@@ -12,7 +12,7 @@ export type MensagemRecebida = {
   /** Texto da mensagem; vazio quando é áudio, foto etc. */
   texto: string
   tipo: string
-  /** Identificador da mídia enviado pela Meta no webhook de áudio ou foto. */
+  /** Identificador da mídia enviado pela Meta no webhook, se a Meta disponibilizar. */
   midiaId?: string
   anuncioId?: string
   /** Número do FormaCerta que recebeu (id da Meta). */
@@ -40,10 +40,37 @@ export async function assinaturaValida(corpo: string, cabecalho: string | null, 
   return dif === 0
 }
 
+type MidiaWebhook = { id?: string; caption?: string }
+type MensagemWebhook = {
+  id?: string; from?: string; type?: string
+  referral?: { source_type?: string; source_id?: string }
+  audio?: MidiaWebhook; image?: MidiaWebhook; video?: MidiaWebhook; document?: MidiaWebhook; sticker?: MidiaWebhook
+  text?: { body?: string }; button?: { text?: string }
+  interactive?: { button_reply?: { title?: string }; list_reply?: { title?: string } }
+  reaction?: { emoji?: string }
+}
+
+export function descreverRecebida(m: MensagemWebhook): { texto: string; midiaId?: string } {
+  switch (m.type) {
+    case 'text': return { texto: m.text?.body ?? '' }
+    case 'button': return { texto: m.button?.text ?? '' }
+    case 'interactive': return { texto: m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title ?? '' }
+    case 'audio': case 'image': case 'video': case 'document': case 'sticker': {
+      const midia = m[m.type]
+      return { texto: midia?.caption ?? '', midiaId: midia?.id }
+    }
+    case 'reaction': {
+      const emoji = typeof m.reaction?.emoji === 'string' ? m.reaction.emoji.slice(0, 40) : ''
+      return { texto: emoji ? `[Reação: ${emoji}]` : '[Reação removida]' }
+    }
+    default: return { texto: '' }
+  }
+}
+
 type Valor = {
   metadata?: { phone_number_id?: string }
   contacts?: { wa_id?: string; profile?: { name?: string } }[]
-  messages?: { id?: string; from?: string; type?: string; referral?: { source_type?: string; source_id?: string }; audio?: { id?: string; mime_type?: string }; image?: { id?: string; caption?: string }; text?: { body?: string }; button?: { text?: string }; interactive?: { button_reply?: { title?: string }; list_reply?: { title?: string } } }[]
+  messages?: MensagemWebhook[]
   message_echoes?: { id?: string; to?: string; type?: string; text?: { body?: string } }[]
 }
 
@@ -60,10 +87,10 @@ export function lerAviso(aviso: unknown): { recebidas: MensagemRecebida[]; ecos:
         for (const m of v.messages ?? []) {
           if (!m.id || !m.from) continue
           const contato = v.contacts?.find((c) => c.wa_id === m.from) ?? v.contacts?.[0]
-          const texto = m.text?.body ?? m.image?.caption ?? m.button?.text ?? m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title ?? ''
+          const { texto, midiaId } = descreverRecebida(m)
           const idAnuncio = m.referral?.source_id
           const anuncioId = m.referral?.source_type === 'ad' && typeof idAnuncio === 'string' && /^\d{1,32}$/.test(idAnuncio) ? idAnuncio : undefined
-          recebidas.push({ anuncioId, id: m.id, de: m.from, nome: contato?.profile?.name ?? '', texto, tipo: m.type ?? '', midiaId: m.type === 'image' ? m.image?.id : m.audio?.id, numeroId })
+          recebidas.push({ anuncioId, id: m.id, de: m.from, nome: contato?.profile?.name ?? '', texto, tipo: m.type ?? '', midiaId, numeroId })
         }
       } else if (mudanca.field === 'smb_message_echoes') {
         for (const e of v.message_echoes ?? []) {

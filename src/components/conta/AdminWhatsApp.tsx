@@ -1,11 +1,13 @@
 import { Bot, CalendarClock, ChevronLeft, ChevronRight, MessageCircle, Paperclip, Send, Tag, Trash2, UserRound, X } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { AdminImagensRobo } from './AdminImagensRobo'
+import { WhatsAppChatLayout } from './WhatsAppChatLayout'
 import { AdminAvaliacoesWhatsApp } from './AdminAvaliacoesWhatsApp'
 import { AdminLeadsCaptacao } from './AdminLeadsCaptacao'
 import { AvaliacaoWhatsApp } from './AvaliacaoWhatsApp'
 import {
   agendarMensagem,
+  buscarAnexoRecebido,
   buscarAudioWhatsApp,
   buscarFotoWhatsApp,
   apagarEtiqueta,
@@ -336,6 +338,35 @@ function AudioDoContato({ mensagem }: { mensagem: MensagemWhatsApp }) {
   )
 }
 
+function AnexoDoContato({ mensagem }: { mensagem: MensagemWhatsApp }) {
+  const [url, setUrl] = useState<string | null>(null)
+  const [carregando, setCarregando] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+  const video = mensagem.midia_tipo === 'video'
+
+  async function abrir() {
+    setCarregando(true)
+    setErro(null)
+    const r = await buscarAnexoRecebido(mensagem.id)
+    setUrl(r.url)
+    setErro(r.erro)
+    setCarregando(false)
+  }
+
+  return (
+    <div className="whatsapp-anexo-recebido">
+      <p>{mensagem.texto}</p>
+      {url && (video
+        ? <video src={url} controls playsInline preload="metadata" aria-label="Vídeo enviado pelo contato" onError={() => { setUrl(null); setErro('Não foi possível reproduzir. Tente abrir de novo.') }} />
+        : <a href={url} target="_blank" rel="noreferrer" className="botao-sec">Baixar PDF</a>)}
+      <button type="button" className="botao-sec" onClick={abrir} disabled={carregando}>
+        {carregando ? 'Carregando…' : url ? 'Atualizar acesso' : video ? 'Abrir vídeo' : 'Preparar PDF'}
+      </button>
+      {erro && <span className="dica-sec" role="alert">{erro}</span>}
+    </div>
+  )
+}
+
 function CartaoConversa({
   c,
   etiquetas,
@@ -482,29 +513,34 @@ function CartaoConversa({
       {painel === 'agendar' && <PainelAgendar c={c} onMudou={(n) => onMudou({ ...c, agendadas: n })} />}
 
       {aberta && (
-        <div className="chat-mensagens">
-          <AvaliacaoWhatsApp key={c.id} conversaId={c.id} recebida={c.motivo_humano === "Avaliação de postura recebida"} />
-          {msgs === null && <p className="carregando">Carregando…</p>}
-          {msgs?.map((m) => (
-            <div key={m.id} className={`balao ${m.autor === 'entrada' ? '' : 'minha'}`}>
-              {m.autor !== 'entrada' && <span className="balao-hora">{m.autor === 'robo' ? 'Robô' : 'Você'}</span>}
-              {m.midia_tipo === 'image' || m.texto.startsWith('[Mandou foto') ? (
-                <FotoDoContato mensagem={m} />
-              ) : m.midia_tipo === 'audio' ? (
-                <AudioDoContato mensagem={m} />
-              ) : m.texto.startsWith('[Mandou áudio') ? (
-                <p className="dica-sec">Áudio anterior não armazenado. Peça ao contato para reenviar.</p>
-              ) : (
-                <p>{m.texto}</p>
-              )}
-              <span className="balao-hora">{hora(m.criado_em)}</span>
-            </div>
-          ))}
-          {msgs && !janelaAberta(msgs) && (
-            <p className="dica-sec">A pessoa escreveu há mais de 24 horas. O WhatsApp só deixa responder quando ela escrever de novo.</p>
-          )}
-          {msgs && janelaAberta(msgs) && (
-            <div className="chat-escrever com-anexo">
+        <WhatsAppChatLayout
+          ultimaMensagem={msgs?.at(-1)?.id}
+          historico={<>
+            <AvaliacaoWhatsApp key={c.id} conversaId={c.id} recebida={c.motivo_humano === "Avaliação de postura recebida"} />
+            {msgs === null && <p className="carregando">Carregando…</p>}
+            {msgs?.map((m) => (
+              <div key={m.id} className={`balao ${m.autor === 'entrada' ? '' : 'minha'}`}>
+                {m.autor !== 'entrada' && <span className="balao-hora">{m.autor === 'robo' ? 'Robô' : 'Você'}</span>}
+                {m.midia_tipo === 'image' || m.texto.startsWith('[Mandou foto') ? (
+                  <FotoDoContato mensagem={m} />
+                ) : m.midia_tipo === 'audio' ? (
+                  <AudioDoContato mensagem={m} />
+                ) : (m.midia_tipo === 'video' || m.midia_tipo === 'document') ? (
+                  <AnexoDoContato mensagem={m} />
+                ) : m.texto.startsWith('[Mandou áudio') ? (
+                  <p className="dica-sec">Áudio anterior não armazenado. Peça ao contato para reenviar.</p>
+                ) : (
+                  <p>{m.texto}</p>
+                )}
+                <span className="balao-hora">{hora(m.criado_em)}</span>
+              </div>
+            ))}
+            {msgs && !janelaAberta(msgs) && (
+              <p className="dica-sec">A pessoa escreveu há mais de 24 horas. O WhatsApp só deixa responder quando ela escrever de novo.</p>
+            )}
+          </>}
+          compositor={msgs && janelaAberta(msgs) && (
+            <div className="chat-escrever com-anexo whatsapp-editor-em-fluxo">
               {anexo && (
                 <p className="anexo-escolhido chat-anexo">
                   <Paperclip size={14} /> {anexo.nome}
@@ -517,13 +553,13 @@ function CartaoConversa({
                 <Paperclip size={18} />
                 <input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf" hidden onChange={escolherAnexo} disabled={subindo || enviando} />
               </label>
-              <textarea rows={2} placeholder={subindo ? 'Enviando o arquivo…' : 'Responder (a pessoa vê: Atendimento FormaCerta)'} value={texto} maxLength={4000} onChange={(e) => setTexto(e.target.value)} />
+              <textarea rows={2} aria-label="Responder ao contato" placeholder={subindo ? 'Enviando o arquivo…' : 'Escreva sua resposta…'} value={texto} maxLength={4000} onChange={(e) => setTexto(e.target.value)} />
               <button className="botao chat-enviar" disabled={enviando || subindo || (!texto.trim() && !anexo)} onClick={enviar} aria-label="Enviar">
                 <Send size={18} />
               </button>
             </div>
           )}
-        </div>
+        />
       )}
     </section>
   )
