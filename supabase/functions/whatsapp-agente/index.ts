@@ -27,6 +27,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.4.0'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { escreverLembrete, MODELO_PADRAO, responder, type Ferramentas, type Turno } from './agente.ts'
 import { BOAS_VINDAS, VIDEO_TUTORIAL_CAMINHO, VIDEO_TUTORIAL_LEGENDA, VIDEO_TUTORIAL_MARCA, videoTutorialJaEnviado, deveMandarBoasVindas, cicloDeSaudacao, esclarecerPedido, escolheuAvaliacaoDepoisDeEsclarecer, deveEncaminharMidia, falhaTecnicaRepetida, orientacaoContraRepeticao, pediuAvaliacaoGratis, respostaDireta, respostaInicialLead, triagemEtapaAvaliacao, mensagemStatusAvaliacao } from './triagem.ts'
+import { orientarCadastroProfissional, URL_VIDEO_CADASTRO_PROFISSIONAL, MARCA_VIDEO_CADASTRO_PROFISSIONAL, LEGENDA_VIDEO_CADASTRO_PROFISSIONAL } from './fluxoCadastroProfissional.ts'
 import { cicloDeMovimento, respostaSobreMovimento } from './fluxoMovimento.ts'
 import { baixarAudioMeta } from './audio.ts'
 import { diasDoTeste, etapaDoTeste, MARCA_TESTE, textoDoTeste, type EtapaTeste } from './teste.ts'
@@ -555,6 +556,26 @@ async function tratarMensagem(m: MensagemRecebida) {
     const aviso = 'Como as tentativas não resolveram, encaminhei a dificuldade para a equipe continuar daqui. Não precisa repetir as informações que já enviou.'
     const id = await mandarTexto(m.numeroId, token, m.de, aviso)
     if (id) await guardar(c.id, 'robo', aviso, id)
+    return
+  }
+
+  // Resposta de cadastro profissional não reabre a triagem, nem cria conta.
+  const cadastroProf = orientarCadastroProfissional(historico)
+  if (cadastroProf) {
+    if (cadastroProf.video) {
+      const { count, error } = await banco.from('whatsapp_mensagens')
+        .select('id', { count: 'exact', head: true }).eq('conversa_id', c.id).eq('autor', 'robo')
+        .not('wa_id', 'is', null).like('texto', `${MARCA_VIDEO_CADASTRO_PROFISSIONAL}%`)
+      if (!error && count === 0) {
+        const id = await mandarVideo(m.numeroId, token, m.de, URL_VIDEO_CADASTRO_PROFISSIONAL, LEGENDA_VIDEO_CADASTRO_PROFISSIONAL).catch(() => null)
+        if (id) {
+          await guardar(c.id, 'robo', `${MARCA_VIDEO_CADASTRO_PROFISSIONAL} ${LEGENDA_VIDEO_CADASTRO_PROFISSIONAL}`, id)
+          return
+        }
+      }
+    }
+    const id = await mandarTexto(m.numeroId, token, m.de, cadastroProf.texto)
+    if (id) await guardar(c.id, 'robo', cadastroProf.texto, id)
     return
   }
 
