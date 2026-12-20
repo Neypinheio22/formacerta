@@ -9,7 +9,8 @@ import { reconciliarGarantia } from './garantiaReconciliacao.ts'
 const ok = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status, headers: { 'Content-Type': 'application/json' } })
 
 Deno.serve(async (req) => {
-  const tokenMp = Deno.env.get('MP_ACCESS_TOKEN')
+  const testeGarantia = Deno.env.get('GARANTIA_SCHEMA_READY') === 'true' && Deno.env.get('MP_GARANTIA_LIVE_MODE') === 'false'
+  const tokenMp = Deno.env.get(testeGarantia ? 'MP_GARANTIA_TEST_ACCESS_TOKEN' : 'MP_ACCESS_TOKEN')
   if (!tokenMp) return ok({ recebido: false, motivo: 'MP_ACCESS_TOKEN não configurado' })
 
   // O Mercado Pago manda o id no endereço (?data.id= ou ?id=) ou no corpo.

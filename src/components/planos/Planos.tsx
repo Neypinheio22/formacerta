@@ -1,6 +1,8 @@
 import { Check, Crown, Gift, Info, Receipt, Tag } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useConta } from '../../nuvem/conta'
+import { GarantiaAlunoPro } from './GarantiaAlunoPro'
+import { garantia, type OfertaGarantia, type StatusGarantia } from '../../nuvem/garantia'
 import { BotaoRecibo } from './BotaoRecibo'
 import {
   CONFIG_PADRAO,
@@ -51,6 +53,8 @@ export function Planos({ onVoltar, onPagar }: Props) {
   const [pagamentos, setPagamentos] = useState<Pagamento[]>([])
   const [erro, setErro] = useState<string | null>(null)
   const direitos = useDireitos(perfil)
+  const [ofertaGarantia,setOfertaGarantia] = useState<OfertaGarantia|null>(null)
+  const [statusGarantia,setStatusGarantia] = useState<StatusGarantia|null>(null)
 
   async function carregar() {
     if (!perfil) return
@@ -62,6 +66,14 @@ export function Planos({ onVoltar, onPagar }: Props) {
     setAssinaturas(a)
     setServicos(s)
     setPagamentos(pg)
+    if (perfil.papel === 'aluno') {
+      const status = await garantia<StatusGarantia>({acao:'status_garantia'})
+      if (!status.erro) setStatusGarantia(status.resultado)
+      if (!status.resultado && !status.erro) {
+        const oferta = await garantia<OfertaGarantia>({acao:'oferta_garantia'})
+        setOfertaGarantia(oferta.resultado)
+      } else setOfertaGarantia(null)
+    }
   }
 
   useEffect(() => {
@@ -198,7 +210,9 @@ export function Planos({ onVoltar, onPagar }: Props) {
         </button>
       </div>
 
-      {config.dias_gratis > 0 && !jaPagou && (
+      {perfil.papel==='aluno' && <GarantiaAlunoPro oferta={ciclo==='mensal' ? ofertaGarantia : null} status={statusGarantia} onPagar={onPagar} onMudou={carregar}/>}
+
+      {config.dias_gratis > 0 && !jaPagou && !(ciclo==='mensal' && ofertaGarantia) && (
         <p className="mensagem ok faixa">
           <Gift size={16} /> {config.dias_gratis} dias grátis no primeiro plano pago. Cancele quando quiser.
         </p>
@@ -240,7 +254,7 @@ export function Planos({ onVoltar, onPagar }: Props) {
               <button className="botao-sec" disabled>
                 Seu plano atual
               </button>
-            ) : (
+            ) : p.id==='aluno-pro' && ciclo==='mensal' && ofertaGarantia ? null : (
               <button className={p.destaque ? 'botao' : 'botao-sec'} onClick={() => onPagar({ tipo: 'assinatura', plano: p, ciclo: gratis ? 'mensal' : ciclo })}>
                 {gratis ? 'Usar o grátis' : config.dias_gratis > 0 && !jaPagou ? `Começar ${config.dias_gratis} dias grátis` : `Assinar o ${p.nome}`}
               </button>
@@ -289,14 +303,14 @@ export function Planos({ onVoltar, onPagar }: Props) {
                     {p.descricao}
                     <br />
                     <small className="dica-sec">
-                      {new Date(p.criado_em).toLocaleDateString('pt-BR')} · {ROTULO_FORMA[p.forma]} · {ROTULO_PAGAMENTO[p.situacao]}
+                      {new Date(p.criado_em).toLocaleDateString('pt-BR')} · {ROTULO_FORMA[p.forma]} · {statusGarantia?.pagamento_id===p.id && statusGarantia.confirmado ? 'Estorno confirmado' : ROTULO_PAGAMENTO[p.situacao]}
                     </small>
                   </span>
                   <span className="nota">{emReais(p.valor)}</span>
                 </span>
-                {p.situacao === 'pago' && p.valor > 0 && <BotaoRecibo pagamento={p.id} />}
+                {p.situacao === 'pago' && p.valor > 0 && !(statusGarantia?.pagamento_id===p.id && statusGarantia.confirmado) && <BotaoRecibo pagamento={p.id} />}
                 {p.situacao === 'pendente' && config.gateway === 'mercadopago' && (
-                  <button className="botao pagar-pendente" onClick={() => onPagar({ tipo: 'pendente', pagamento: p })}>
+                  <button className="botao pagar-pendente" onClick={() => onPagar({ tipo: 'pendente', pagamento: p, garantia: statusGarantia?.pagamento_id===p.id })}>
                     Pagar agora
                   </button>
                 )}

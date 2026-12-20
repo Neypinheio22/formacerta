@@ -19,7 +19,7 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   if (req.method !== 'POST') return resposta({ erro: 'Método não permitido' }, 405)
 
-  const tokenMp = Deno.env.get('MP_ACCESS_TOKEN')
+  let tokenMp = Deno.env.get('MP_ACCESS_TOKEN')
 
   const url = Deno.env.get('SUPABASE_URL')!
   const banco = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
@@ -39,6 +39,21 @@ Deno.serve(async (req) => {
   // Explicit actions only. Actor is always derived from the verified bearer token.
   if (dados.acao) {
     if (!schemaPronto) return resposta({ erro: 'Oferta ainda indisponível.' }, 503)
+    if (dados.acao === 'status_garantia') {
+      const { data: o, error: eo } = await banco.from('aluno_pro_garantia_ofertas')
+        .select('pagamento_id,aceito_em,forma').eq('usuario_id',quem.user.id).not('aceito_em','is',null).maybeSingle()
+      if (eo) return resposta({ erro: 'Não foi possível consultar a garantia.' }, 503)
+      if (!o) return resposta({ resultado: null })
+      const [c,e,f] = await Promise.all([
+        banco.from('aluno_pro_garantia_contratos').select('garantia_ate,valor').eq('pagamento_id',o.pagamento_id).eq('usuario_id',quem.user.id).maybeSingle(),
+        banco.from('aluno_pro_garantia_estornos').select('estado,solicitado_em').eq('pagamento_id',o.pagamento_id).eq('usuario_id',quem.user.id).maybeSingle(),
+        banco.from('aluno_pro_garantia_estornos_confirmados').select('confirmado_em,valor,revisao_acesso').eq('pagamento_id',o.pagamento_id).eq('usuario_id',quem.user.id).maybeSingle(),
+      ])
+      if (c.error || e.error || f.error) return resposta({ erro: 'Não foi possível consultar a garantia.' }, 503)
+      return resposta({ resultado: { ...o, contrato: c.data, estorno: e.data, confirmado: f.data } })
+    }
+    const ofertaPronta = Deno.env.get('GARANTIA_OFFER_READY') === 'true' && Deno.env.get('GARANTIA_CHECKOUT_READY') === 'true' && Deno.env.get('GARANTIA_REFUND_SANDBOX_READY') === 'true' && Deno.env.get('MP_GARANTIA_LIVE_MODE') === 'false'
+    if (['oferta_garantia','aceitar_garantia'].includes(dados.acao) && !ofertaPronta) return resposta({ erro: 'Oferta ainda indisponível.' }, 503)
     let rpc: string
     let args: Record<string, unknown> = { p_usuario: quem.user.id }
     if (dados.acao === 'oferta_garantia') {
@@ -75,7 +90,9 @@ Deno.serve(async (req) => {
     if (oferta) {
       garantia = true
       // Separate readiness gate: no guarantee checkout before sandbox validation.
-      if (Deno.env.get('GARANTIA_CHECKOUT_READY') !== 'true') return resposta({ erro: 'Pagamento de garantia ainda indisponível.' }, 503)
+      if (Deno.env.get('GARANTIA_CHECKOUT_READY') !== 'true' || Deno.env.get('MP_GARANTIA_LIVE_MODE') !== 'false') return resposta({ erro: 'Pagamento de garantia ainda indisponível.' }, 503)
+      tokenMp = Deno.env.get('MP_GARANTIA_TEST_ACCESS_TOKEN')
+      if (!tokenMp) return resposta({ erro: 'Homologação indisponível.' }, 503)
       const { data: reserva, error: erroReserva } = await banco.rpc('aluno_pro_reservar_checkout', { p_usuario: quem.user.id, p_pagamento: pg.id, p_forma: forma })
       if (erroReserva || !['reservado','existente'].includes(String(reserva))) return resposta({ erro: 'Confira o pedido com a equipe antes de repetir.' }, 409)
       if (reserva === 'existente') {
