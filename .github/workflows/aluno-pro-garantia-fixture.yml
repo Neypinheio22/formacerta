@@ -1,0 +1,29 @@
+name: Garantia Aluno Pro - fixture isolada
+on:
+  pull_request:
+    paths:
+      - 'docs/drafts/aluno_pro_garantia*.sql'
+      - '.github/workflows/aluno-pro-garantia-fixture.yml'
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: garantia_fixture
+        options: >-
+          --health-cmd "pg_isready -U postgres -d garantia_fixture"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Executar fixture em banco descartável sem credenciais de produção
+        env:
+          CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker cp docs/drafts/aluno_pro_garantia_draft.sql "$CONTAINER:/tmp/aluno_pro_garantia_draft.sql"
+          docker cp docs/drafts/aluno_pro_garantia_fixture.sql "$CONTAINER:/tmp/aluno_pro_garantia_fixture.sql"
+          docker exec "$CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d garantia_fixture -f /tmp/aluno_pro_garantia_fixture.sql
