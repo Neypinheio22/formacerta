@@ -55,7 +55,7 @@ declare
   eu uuid := (select auth.uid());
 begin
   perform 1 from public.perfis where id=eu for update;
-  if exists(select 1 from public.aluno_pro_garantia_ofertas o join public.assinaturas a on a.id=o.assinatura_id where o.usuario_id=eu and a.situacao='aguardando') then raise exception 'Pedido de garantia pendente: consulte a equipe'; end if;
+  if exists(select 1 from public.aluno_pro_garantia_ofertas o join public.assinaturas sig_guard on sig_guard.id=o.assinatura_id where o.usuario_id=eu and sig_guard.situacao='aguardando') then raise exception 'Pedido de garantia pendente: consulte a equipe'; end if;
   update public.pagamentos set situacao = 'cancelado'
   where pagador_id = eu and tipo = 'assinatura' and situacao = 'pendente';
   update public.assinaturas set cancelado_em = now()
@@ -112,7 +112,7 @@ declare
   id_assinatura uuid;
 begin
   perform 1 from public.perfis where id=eu for update;
-  if exists(select 1 from public.aluno_pro_garantia_ofertas o join public.assinaturas a on a.id=o.assinatura_id where o.usuario_id=eu and a.situacao='aguardando') then raise exception 'Pedido de garantia pendente: consulte a equipe'; end if;
+  if exists(select 1 from public.aluno_pro_garantia_ofertas o join public.assinaturas sig_guard on sig_guard.id=o.assinatura_id where o.usuario_id=eu and sig_guard.situacao='aguardando') then raise exception 'Pedido de garantia pendente: consulte a equipe'; end if;
   if not public.eh_liberado() then raise exception 'Sua conta ainda não foi liberada'; end if;
   if ciclo not in ('mensal', 'anual') then raise exception 'Escolha mensal ou anual'; end if;
   if forma not in ('pix', 'cartao', 'boleto') then raise exception 'Forma de pagamento inválida'; end if;
@@ -178,7 +178,7 @@ declare
   id_pagamento uuid;
 begin
   perform 1 from public.perfis where id=eu for update;
-  if exists(select 1 from public.aluno_pro_garantia_ofertas o join public.assinaturas a on a.id=o.assinatura_id where o.usuario_id=eu and a.situacao='aguardando') then raise exception 'Pedido de garantia pendente: consulte a equipe'; end if;
+  if exists(select 1 from public.aluno_pro_garantia_ofertas o join public.assinaturas sig_guard on sig_guard.id=o.assinatura_id where o.usuario_id=eu and sig_guard.situacao='aguardando') then raise exception 'Pedido de garantia pendente: consulte a equipe'; end if;
   if not public.eh_liberado() then raise exception 'Sua conta ainda não foi liberada'; end if;
   if forma not in ('pix', 'cartao', 'boleto') then raise exception 'Forma de pagamento inválida'; end if;
   select * into a from public.assinaturas
@@ -224,7 +224,7 @@ declare
   v_descricao text;
 begin
   perform 1 from public.perfis where id=p_usuario for update;
-  if exists(select 1 from public.aluno_pro_garantia_ofertas o join public.assinaturas a on a.id=o.assinatura_id where o.usuario_id=p_usuario and a.situacao='aguardando') then raise exception 'Pedido de garantia pendente: passe para equipe'; end if;
+  if exists(select 1 from public.aluno_pro_garantia_ofertas o join public.assinaturas sig_guard on sig_guard.id=o.assinatura_id where o.usuario_id=p_usuario and sig_guard.situacao='aguardando') then raise exception 'Pedido de garantia pendente: passe para equipe'; end if;
   select * into eu from public.perfis where id = p_usuario;
   if eu.id is null then raise exception 'Conta não encontrada'; end if;
   if eu.situacao <> 'liberado' then raise exception 'A conta ainda não foi liberada pela equipe'; end if;
