@@ -28,4 +28,6 @@ jobs:
           docker cp docs/drafts/aluno_pro_garantia_fixture.sql "$CONTAINER:/tmp/aluno_pro_garantia_fixture.sql"
           docker cp docs/drafts/aluno_pro_garantia_checkout_draft.sql "$CONTAINER:/tmp/aluno_pro_garantia_checkout_draft.sql"
           docker cp docs/drafts/aluno_pro_garantia_checkout_fixture.sql "$CONTAINER:/tmp/aluno_pro_garantia_checkout_fixture.sql"
-          docker exec "$CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d garantia_fixture -f /tmp/aluno_pro_garantia_checkout_fixture.sql
+          docker cp docs/drafts/aluno_pro_garantia_reconciliacao_draft.sql "$CONTAINER:/tmp/aluno_pro_garantia_reconciliacao_draft.sql"
+          docker cp docs/drafts/aluno_pro_garantia_reconciliacao_fixture.sql "$CONTAINER:/tmp/aluno_pro_garantia_reconciliacao_fixture.sql"
+          docker exec "$CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d garantia_fixture -f /tmp/aluno_pro_garantia_reconciliacao_fixture.sql
