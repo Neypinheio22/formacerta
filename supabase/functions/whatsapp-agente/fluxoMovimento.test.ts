@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cicloDeMovimento, respostaSobreMovimento } from './fluxoMovimento'
+import { cicloDeMovimento, pediuOfertaPro, respostaSobreMovimento } from './fluxoMovimento'
 import { deveMandarBoasVindas, esclarecerPedido, escolheuAvaliacaoDepoisDeEsclarecer, pediuAvaliacaoGratis, respostaDireta, type TurnoTriagem } from './triagem'
 import { anexoDeFichaGluteos, cicloTreinoGluteos, intencaoDeTreino, respostaTreinoGluteos, RESPOSTA_FICHA_GLUTEOS } from './fluxoTreino'
 
@@ -27,6 +27,7 @@ describe('fluxo de movimento no WhatsApp', () => {
     expect(segunda.includes('Qual exercício')).toBe(false)
     const terceira = respostaSobreMovimento([robo(segunda), entrada('Sim')])
     expect(terceira).toContain('https://formacerta.app.br')
+    expect(terceira).toContain('Você já tem conta no FormaCerta?')
     expect(respostaSobreMovimento([robo(segunda), entrada('Não')])?.includes('Aluno Pro')).toBe(false)
   })
   it('não trata a pergunta do anúncio nem um sim como escolha ou compra', () => {
@@ -87,7 +88,7 @@ describe('transições entre assuntos', () => {
 describe('sequência de atendimento validada', () => {
   it('orienta sobre treinar corretamente sem convite de avaliação', () => {
     const resposta = responder('Como faço pra treinar corretamente?')
-    expect(resposta).toContain('qual é o exercício')
+    expect(resposta).toBe('Qual exercício você quer conferir?')
     expect(resposta?.includes('avaliação')).toBe(false)
   })
   it('muda para o objetivo de glúteos, usa a academia já informada e encaminha print com legenda', () => {
@@ -115,5 +116,39 @@ describe('sequência de atendimento validada', () => {
   it('não usa o roteiro de glúteos para encaminhar qualquer imagem ou responder dor', () => {
     expect(anexoDeFichaGluteos('image', [robo('Envie as fotos de avaliação'), entrada('Fotos')])).toBe(false)
     expect(respostaTreinoGluteos([entrada('Quero aumentar os glúteos mas sinto dor')])).toBeNull()
+  })
+})
+
+
+describe('conversão contextual sem iniciar cobrança', () => {
+  it('pergunta uma coisa por vez para dúvida de execução', () => {
+    const primeira = responder('Como faço pra treinar corretamente?')!
+    const segunda = respostaSobreMovimento([entrada('Como faço pra treinar corretamente?'), robo(primeira), entrada('Agachamento')])!
+    expect(segunda).toContain('um exemplo do movimento')
+    const terceira = respostaSobreMovimento([entrada('Agachamento'), robo(segunda), entrada('Quero conferir')])!
+    expect(terceira).toContain('Quer que eu te explique como acessar')
+    expect(terceira).not.toContain('Qual exercício')
+  })
+  it('quando ainda falta o exercício, aproveita a escolha de conferir a execução', () => {
+    const primeira = responder('O que o FormaCerta analisa no meu treino?')!
+    const segunda = respostaSobreMovimento([robo(primeira), entrada('Quero conferir')])!
+    expect(segunda).toContain('Qual exercício você quer conferir?')
+  })
+  it.each(['Quero testar o Aluno Pro para conferir meu agachamento', 'Quero experimentar o Aluno Pro', 'Como faço para assinar o Aluno Pro'])('deixa o agente consultar a oferta atual: %s', texto => {
+    expect(pediuOfertaPro([entrada(texto)])).toBe(true)
+    expect(responder(texto)).toBeNull()
+    expect(cicloDeMovimento([entrada(texto), robo('Vou te explicar a oferta atual.')])).toBe(true)
+  })
+  it('não presume compra ou adesão a partir de uma negativa, abreviatura ou saudação', () => {
+    for (const texto of ['Não quero testar o Aluno Pro', 'Sim', 'S', 'Oi', 'Quero cancelar o Aluno Pro']) expect(pediuOfertaPro([entrada(texto)])).toBe(false)
+    const oferta = responder('Quero conferir meu agachamento')!
+    const clarificacao = respostaSobreMovimento([robo(oferta), entrada('S')])!
+    expect(clarificacao).toContain('Só pra confirmar')
+    const acesso = respostaSobreMovimento([robo(clarificacao), entrada('Sim')])!
+    expect(acesso).toContain('Você já tem conta no FormaCerta?')
+    expect(respostaSobreMovimento([robo(acesso), entrada('S')])).toContain('Só pra confirmar')
+    expect(pediuOfertaPro([robo(acesso), entrada('Sim')])).toBe(false)
+    expect(respostaSobreMovimento([robo(acesso), entrada('Sim')])).toBeNull()
+    expect(cicloDeMovimento([robo(acesso), entrada('Sim')])).toBe(true)
   })
 })
