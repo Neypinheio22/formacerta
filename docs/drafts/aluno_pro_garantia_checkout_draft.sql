@@ -116,8 +116,8 @@ begin
   if not public.aluno_pro_garantia_pode_ofertar(p_usuario) then raise exception 'Oferta não disponível ou divergente'; end if;
   insert into public.assinaturas(usuario_id,plano_id,ciclo,situacao,valor,valido_ate)
     values(p_usuario,'aluno-pro',o.ciclo,'aguardando',o.valor,null) returning id into a;
-  insert into public.pagamentos(pagador_id,tipo,assinatura_id,descricao,valor,comissao,forma)
-    values(p_usuario,'assinatura',a,'Aluno Pro (mensal)',o.valor,o.valor,p_forma) returning id into pg;
+  insert into public.pagamentos(pagador_id,tipo,assinatura_id,descricao,valor,comissao,forma,situacao)
+    values(p_usuario,'assinatura',a,'Aluno Pro (mensal)',o.valor,o.valor,p_forma,'pendente') returning id into pg;
   update public.aluno_pro_garantia_ofertas set aceito_em=now(),forma=p_forma,assinatura_id=a,pagamento_id=pg where id=o.id;
   return query select a,pg;
 end $$;
