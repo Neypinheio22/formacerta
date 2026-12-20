@@ -58,7 +58,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Testar handlers Edge reais com banco descartável e gateway simulado
-        run: deno test --no-check --allow-env --allow-net=127.0.0.1:3000 docs/drafts/garantia_edge_harness.ts
+        run: deno test --node-modules-dir=none --no-check --allow-env --allow-net=127.0.0.1:3000 docs/drafts/garantia_edge_harness.ts
       - name: Remover PostgREST
         if: always()
         run: docker rm -f garantia-postgrest || true
