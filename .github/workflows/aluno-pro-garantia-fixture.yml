@@ -4,6 +4,10 @@ on:
     paths:
       - 'docs/drafts/aluno_pro_garantia*.sql'
       - '.github/workflows/aluno-pro-garantia-fixture.yml'
+      - 'docs/drafts/garantia_edge_harness.ts'
+      - 'supabase/functions/mercado-pago/**'
+      - 'supabase/functions/mercado-pago-aviso/**'
+      - 'supabase/functions/aluno-pro-estorno-worker/**'
 jobs:
   postgres:
     runs-on: ubuntu-latest
@@ -33,3 +37,28 @@ jobs:
           docker cp docs/drafts/aluno_pro_garantia_integracao_draft.sql "$CONTAINER:/tmp/aluno_pro_garantia_integracao_draft.sql"
           docker cp docs/drafts/aluno_pro_garantia_integracao_fixture.sql "$CONTAINER:/tmp/aluno_pro_garantia_integracao_fixture.sql"
           docker exec "$CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d garantia_fixture -f /tmp/aluno_pro_garantia_integracao_fixture.sql
+      - name: Preparar usuários fictícios para Edge
+        env:
+          CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec -i "$CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d garantia_fixture <<'SQL'
+          insert into public.perfis(id) values ('00000000-0000-4000-8000-000000000053'),('00000000-0000-4000-8000-000000000054'),('00000000-0000-4000-8000-000000000055');
+          insert into public.aluno_pro_garantia_elegibilidade(usuario_id,classificacao,origem) values ('00000000-0000-4000-8000-000000000053','sem_promessa_confirmado','conversa_revisada'),('00000000-0000-4000-8000-000000000054','sem_promessa_confirmado','conversa_revisada'),('00000000-0000-4000-8000-000000000055','honrar_promessa','promessa_anterior');
+          SQL
+      - name: PostgREST descartável (somente dados fictícios)
+        env:
+          CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          NETWORK=$(docker inspect --format '{{range $key, $value := .NetworkSettings.Networks}}{{$key}}{{end}}' "$CONTAINER")
+          docker run -d --name garantia-postgrest --network "$NETWORK" -p 127.0.0.1:3000:3000 -e PGRST_DB_URI=postgres://postgres:fixture-only@postgres:5432/garantia_fixture -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=service_role postgrest/postgrest:v12.2.3
+          for n in $(seq 1 30); do if curl -fsS http://127.0.0.1:3000/ >/dev/null; then exit 0; fi; sleep 1; done
+          docker logs garantia-postgrest
+          exit 1
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Testar handlers Edge reais com banco descartável e gateway simulado
+        run: deno test --node-modules-dir=none --no-check --allow-env --allow-net=127.0.0.1:3000 docs/drafts/garantia_edge_harness.ts
+      - name: Remover PostgREST
+        if: always()
+        run: docker rm -f garantia-postgrest || true
