@@ -33,7 +33,7 @@ export type Pedido =
   | { tipo: 'renovacao'; plano: Plano; ciclo: Ciclo }
   | { tipo: 'avaliacao'; servico: Servico }
   /** Pagar um pedido que ficou pendente. */
-  | { tipo: 'pendente'; pagamento: PagamentoNuvem }
+  | { tipo: 'pendente'; pagamento: PagamentoNuvem; garantia?: boolean }
 
 type Props = {
   pedido: Pedido
@@ -159,12 +159,12 @@ export function Pagamento({ pedido, onVoltar, onPronto, textoPronto = 'Ver meus 
         <section className="cartao">
           <h2>Como você quer pagar?</h2>
           <div className="opcoes">
-            {FORMAS.map(({ forma: f, icone: Icone, texto }) => (
+            {FORMAS.filter(f=>pedido.tipo!=='pendente'||!pedido.garantia||f.forma===pedido.pagamento.forma).map(({ forma: f, icone: Icone, texto }) => (
               <button key={f} className={`opcao forma ${forma === f ? 'ativo' : ''}`} onClick={() => setForma(f)}>
                 <strong>
                   <Icone size={18} /> {ROTULO_FORMA[f]}
                 </strong>
-                <span>{texto}</span>
+                <span>{pedido.tipo==='pendente' && pedido.garantia && f==='cartao' ? 'Cartão de crédito, pagamento integral na página segura do Mercado Pago.' : texto}</span>
               </button>
             ))}
           </div>
