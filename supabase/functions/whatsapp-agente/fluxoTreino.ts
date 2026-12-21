@@ -3,9 +3,50 @@ import type { TurnoTriagem } from './triagem.ts'
 export const ARQUIVO_EXEMPLO_TREINO = 'Treino-A-Aluno-Exemplo.pdf'
 export const URL_EXEMPLO_TREINO = `https://formacerta.app.br/arquivos/${ARQUIVO_EXEMPLO_TREINO}`
 export const MARCA_EXEMPLO_TREINO = `[Arquivo: ${ARQUIVO_EXEMPLO_TREINO}]`
-export const LEGENDA_EXEMPLO_TREINO = 'Este é um exemplo de ficha do FormaCerta. Cada exercício tem um link de vídeo. A ficha personalizada é montada à parte por um personal.'
+export const LEGENDA_EXEMPLO_TREINO = 'Este é um exemplo de ficha do FormaCerta, com links de vídeo dos exercícios; não é seu treino personalizado. No app você pode consultar a série sugerida sem contratar personal.'
 
 type IntencaoTreino = 'montar' | 'exemplo' | 'ajustar'
+
+export const APRESENTACAO_TREINO = 'No FormaCerta você pode começar pela série sugerida, com vídeos dos exercícios, sem contratar personal. O Aluno Pro permite conferir a execução por vídeo nos movimentos compatíveis. A ficha personalizada por personal é uma opção contratada à parte.'
+
+export const CONFIRMA_TREINO_PRO = 'Só para confirmar: você quis dizer sim, quer conhecer o Aluno Pro?'
+export const OFERTA_TREINO_PRO = 'Você pode começar pela série sugerida do app, com vídeos, sem contratar personal. Com o *Aluno Pro*, confira sua execução nos exercícios compatíveis. O treino personalizado por personal é opcional e contratado à parte. Quer conhecer o Aluno Pro?'
+
+/** A última etapa de qualificação é oportunidade de apresentar o app, não uma venda de personal. */
+export function ofertaAposQualificacaoTreino(historico: readonly TurnoTriagem[]): string | null {
+  const ultimo = historico.at(-1)
+  const anterior = historico.at(-2)
+  if (ultimo?.autor !== 'entrada' || anterior?.autor !== 'robo') return null
+  const pergunta = normalizar(anterior.texto)
+  const resposta = normalizar(ultimo.texto).replace(/[.!]+$/, '')
+  if (!/\b(?:equipamentos?|halteres|elasticos|peso do corpo)\b/.test(pergunta) || !pergunta.endsWith('?')) return null
+  if (!/^(?:(?:so|somente|apenas) (?:o )?peso (?:do )?corpo|peso (?:do )?corpo|sem equipamentos?|nenhum(?:a)?|nao tenho(?: equipamentos?)?|(?:tenho |uso )?(?:halteres?|elasticos?|caneleiras?|garrafas(?: de agua)?)(?:(?:, | e )(?:halteres?|elasticos?|caneleiras?|garrafas(?: de agua)?))*)$/.test(resposta)) return null
+  const recentes = historico.slice(-12)
+  if (recentes.some(t => t.autor === 'humano')) return null
+  const entradas = recentes.filter(t => t.autor === 'entrada').map(t => normalizar(t.texto)).join(' | ')
+  const perguntas = recentes.filter(t => t.autor === 'robo').map(t => normalizar(t.texto)).join(' | ')
+  // Não desviar questões de saúde, pedidos de personal, recusa do Pro ou outro assunto.
+  if (/\b(?:dor|doi|lesao|machuc\w*|cirurgia|gestante|gravida|nao quero (?:o )?pro|(?:quero|contratar|preciso de) (?:um |uma )?personal|(?:por|com) (?:um |uma )?personal)\b/.test(entradas)) return null
+  if (/\b(?:aluno pro)\b/.test(perguntas) && /\bquer conhecer o aluno pro\b/.test(perguntas)) return null
+  if (!/\b(?:em casa|na academia|em academia)\b/.test(entradas + perguntas) ||
+      !/\b(?:dias por semana|quantos dias)\b/.test(perguntas) ||
+      !/\b(?:nivel|comecando|iniciante|ja treina)\b/.test(perguntas) ||
+      !/\b(?:gluteos?|bumbum|emagrecer|perder|ganhar|fortalecer|objetivo|hipertrofia|treino)\b/.test(entradas + perguntas)) return null
+  return OFERTA_TREINO_PRO
+}
+
+/** Não repete oferta nem confunde resposta curta com consentimento para assinar. */
+export function respostaAOfertaTreinoPro(historico: readonly TurnoTriagem[]): string | null {
+  const ultimo = historico.at(-1)
+  const anterior = historico.at(-2)
+  if (ultimo?.autor !== 'entrada' || anterior?.autor !== 'robo') return null
+  if (!anterior.texto.endsWith(OFERTA_TREINO_PRO) && anterior.texto !== CONFIRMA_TREINO_PRO) return null
+  const texto = normalizar(ultimo.texto).replace(/[.!?]+$/, '')
+  if (/^(?:nao|nao[,]? obrigad[oa]|agora nao|nao quero|nao tenho interesse no pro|vou pensar)$/.test(texto)) return 'Tudo bem! Você pode conhecer a série sugerida na aba Treino do FormaCerta sem contratar um personal.'
+  if (/^(?:s|sm)$/.test(texto)) return CONFIRMA_TREINO_PRO
+  // Sim por extenso e pedidos de preço seguem o agente para consultar planos reais.
+  return null
+}
 
 function normalizar(s: string): string {
   return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim()

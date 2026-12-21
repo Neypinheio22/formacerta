@@ -148,7 +148,7 @@ export function respostaDireta(historico: TurnoTriagem[]): string | null {
     const entradas = historico.filter((t) => t.autor === 'entrada').map((t) => normalizar(t.texto)).join('\n')
     const informouLocal = /\b(?:trein\w*|malh\w*)\b[^\n]{0,25}\b(?:em casa|(?:na|em) academia)\b/.test(entradas)
     if (informouLocal) return null // Continua com o objetivo e o serviço; não repete a pergunta de local.
-    return 'Um personal pode montar sua rotina para acompanhar no FormaCerta, com vídeos e registro de cargas. A montagem do treino é contratada à parte do PRO. Você treina em casa ou na academia?'
+    return 'Você pode começar pela série sugerida do app com vídeos. O Aluno Pro ajuda a conferir movimentos compatíveis. A ficha personalizada por personal é contratada à parte do PRO. Você treina em casa ou na academia?'
   }
 
   if (anterior?.autor === 'robo' && anterior.texto.endsWith(ABERTURA_AVALIACAO)) {

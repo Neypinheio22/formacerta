@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { intencaoDeTreino, podeAnexarExemploTreino, primeiroPassoDeTreino, respostaTreinoPorObjetivo, URL_EXEMPLO_TREINO } from './fluxoTreino'
+import { respostaAOfertaTreinoPro, CONFIRMA_TREINO_PRO, ofertaAposQualificacaoTreino, OFERTA_TREINO_PRO, intencaoDeTreino, podeAnexarExemploTreino, primeiroPassoDeTreino, respostaTreinoPorObjetivo, URL_EXEMPLO_TREINO } from './fluxoTreino'
 
 describe('atendimento de treino com ficha demonstrativa', () => {
   it.each([
@@ -86,5 +86,61 @@ describe('resposta de local preserva o objetivo da conversa', () => {
   it('não supõe glúteos em perguntas genéricas nem impede mudança de assunto', () => {
     expect(responder('Quero melhorar meu treino', pergunta, 'academia')).toBeNull()
     expect(responder('Quero reduzir a cintura', pergunta, 'academia, quero fazer avaliação grátis')).toBeNull()
+  })
+})
+
+
+describe('aprendizado: treino em casa após qualificação', () => {
+  const entrada = (texto: string) => ({autor: 'entrada' as const, texto})
+  const robo = (texto: string) => ({autor: 'robo' as const, texto})
+  const historico = [
+    entrada('Quero aumentar os glúteos em casa'),
+    robo('Quantos dias por semana você consegue treinar?'),
+    entrada('4'),
+    robo('Quatro dias por semana em casa dá para montar uma boa rotina de glúteos. Falta só saber seu nível: você está começando ou já treina há algum tempo?'),
+    entrada('Começando'),
+    robo('Perfeito, começar com 4 dias em casa já dá uma boa base. Último dado: você tem algum equipamento em casa, como halteres, elásticos ou só o peso do corpo?'),
+  ]
+  it.each(['Só o peso do corpo', 'Sem equipamentos', 'Não tenho equipamentos', 'Tenho halteres e elásticos'])('apresenta app e Pro após %s', (equipamento) => {
+    const r = ofertaAposQualificacaoTreino([...historico, entrada(equipamento)])
+    expect(r).toBe(OFERTA_TREINO_PRO)
+    expect(r).toContain('série sugerida')
+    expect(r).toContain('sem contratar personal')
+    expect(r).toContain('nos exercícios compatíveis')
+    expect(r).toContain('opcional e contratado à parte')
+    expect(r).not.toMatch(/garantia|grátis por 7 dias|criei sua ficha|enviei o pdf/i)
+    expect(r!.match(/\?/g)).toHaveLength(1)
+  })
+  it.each(['Não, obrigada','Quero avaliação grátis','Quanto custa?', 'Só peso do corpo, mas tenho dor no joelho', 'Quero contratar um personal','Sim','Bom dia'])('preserva recusa, saúde e mudança de assunto: %s', mensagem => {
+    expect(ofertaAposQualificacaoTreino([...historico, entrada(mensagem)])).toBeNull()
+  })
+  it('não recomenda série se houve relato de dor ou lesão, intervenção humana ou pedido de personal', () => {
+    for (const texto of ['Tenho dor no joelho', 'Quero contratar um personal', 'Não quero o Pro']) {
+      expect(ofertaAposQualificacaoTreino([entrada(texto), ...historico, entrada('Só o peso do corpo')])).toBeNull()
+    }
+    expect(ofertaAposQualificacaoTreino([{ autor:'humano', texto:'Vou assumir o atendimento' }, ...historico, entrada('Só o peso do corpo')])).toBeNull()
+  })
+  it('não dispara sem qualificação nem repete a oferta', () => {
+    expect(ofertaAposQualificacaoTreino([robo('Você tem halteres ou só peso do corpo?'), entrada('Só o peso do corpo')])).toBeNull()
+    expect(ofertaAposQualificacaoTreino([...historico, entrada('Só o peso do corpo'), robo(OFERTA_TREINO_PRO), entrada('Não, obrigada')])).toBeNull()
+  })
+})
+
+
+describe('resposta à oferta do treino pelo aplicativo', () => {
+  const h = (texto: string, bot = OFERTA_TREINO_PRO) => [{ autor:'robo' as const, texto:bot }, { autor:'entrada' as const, texto }]
+  it('acolhe recusa sem mudar para avaliação nem apresentar novamente o Pro', () => {
+    for (const recusa of ['Não, obrigada', 'Não', 'Agora não']) {
+      const r = respostaAOfertaTreinoPro(h(recusa))!
+      expect(r).toContain('aba Treino')
+      expect(r).not.toMatch(/avaliação|assinar|Aluno Pro/)
+    }
+  })
+  it('confirma abreviatura e deixa preço ou sim por extenso ao agente', () => {
+    expect(respostaAOfertaTreinoPro(h('S'))).toBe(CONFIRMA_TREINO_PRO)
+    expect(respostaAOfertaTreinoPro(h('Sim', CONFIRMA_TREINO_PRO))).toBeNull()
+    expect(respostaAOfertaTreinoPro(h('Quanto custa?'))).toBeNull()
+    expect(respostaAOfertaTreinoPro(h('Quero avaliação grátis'))).toBeNull()
+    expect(respostaAOfertaTreinoPro(h('S', 'Quer o link da avaliação?'))).toBeNull()
   })
 })
