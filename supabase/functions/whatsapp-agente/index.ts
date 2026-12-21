@@ -32,7 +32,7 @@ import { cicloDeMovimento, respostaSobreMovimento } from './fluxoMovimento.ts'
 import { baixarAudioMeta } from './audio.ts'
 import { diasDoTeste, etapaDoTeste, MARCA_TESTE, textoDoTeste, type EtapaTeste } from './teste.ts'
 import { MARCA_RESULTADO, resultadoPronto, textoResultado } from './resultado.ts'
-import { ARQUIVO_EXEMPLO_TREINO, LEGENDA_EXEMPLO_TREINO, MARCA_EXEMPLO_TREINO, URL_EXEMPLO_TREINO, anexoDeFichaGluteos, cicloTreinoGluteos, intencaoDeTreino, podeAnexarExemploTreino, primeiroPassoDeTreino, respostaTreinoPorObjetivo, RESPOSTA_FICHA_GLUTEOS } from './fluxoTreino.ts'
+import { APRESENTACAO_TREINO, ofertaAposQualificacaoTreino, respostaAOfertaTreinoPro, ARQUIVO_EXEMPLO_TREINO, LEGENDA_EXEMPLO_TREINO, MARCA_EXEMPLO_TREINO, URL_EXEMPLO_TREINO, anexoDeFichaGluteos, cicloTreinoGluteos, intencaoDeTreino, podeAnexarExemploTreino, primeiroPassoDeTreino, respostaTreinoPorObjetivo, RESPOSTA_FICHA_GLUTEOS } from './fluxoTreino.ts'
 import { confirmouInteresseNaAvaliacao, deveLembrarConvite, LEMBRETE_CONVITE, LEMBRETE_CONVITE_ATE_HORAS, LEMBRETE_CONVITE_DE_HORAS } from './lembreteConvite.ts'
 import { baixarFotoMeta } from './fotos.ts'
 import { assinaturaValida, lerAviso, mandarBotaoUrl, mandarDocumento, mandarImagem, mandarModelo, mandarVideo, mandarTexto, marcarLidaDigitando, type EcoDoCelular, type MensagemRecebida } from './whatsapp.ts'
@@ -637,7 +637,14 @@ async function tratarMensagem(m: MensagemRecebida) {
   }
 
   // Pedido de treino não é convite de avaliação. O PDF do exemplo é fixo, sem dados de alunos.
-  const fluxoTreino = primeiroPassoDeTreino(historico, m.texto)
+  const respostaOfertaTreino = respostaAOfertaTreinoPro(historico)
+  if (respostaOfertaTreino) {
+    const id = await mandarTexto(m.numeroId, token, m.de, respostaOfertaTreino)
+    if (id) await guardar(c.id, 'robo', respostaOfertaTreino, id)
+    return
+  }
+  const ofertaQualificada = ofertaAposQualificacaoTreino(historico)
+  const fluxoTreino = ofertaQualificada ? { intencao: 'montar' as const, pergunta: ofertaQualificada } : primeiroPassoDeTreino(historico, m.texto)
   if (fluxoTreino) {
     const pergunta = fluxoTreino.pergunta ?? ''
     if (fluxoTreino.intencao !== 'ajustar') {
@@ -645,7 +652,7 @@ async function tratarMensagem(m: MensagemRecebida) {
         .select('id', { count: 'exact', head: true }).eq('conversa_id', c.id).eq('autor', 'robo')
         .not('wa_id', 'is', null).like('texto', `${MARCA_EXEMPLO_TREINO}%`)
       if (podeAnexarExemploTreino(fluxoTreino.intencao, (exemplos ?? 0) > 0, !erroExemplos)) {
-        const legenda = [LEGENDA_EXEMPLO_TREINO, pergunta].filter(Boolean).join('\n\n')
+        const legenda = [LEGENDA_EXEMPLO_TREINO, ofertaQualificada ? '' : 'O Aluno Pro ajuda a conferir a execução nos exercícios compatíveis. Personalização por personal é opcional e contratada à parte.', pergunta].filter(Boolean).join('\n\n')
         const id = await mandarDocumento(m.numeroId, token, m.de, URL_EXEMPLO_TREINO, ARQUIVO_EXEMPLO_TREINO, legenda).catch(() => null)
         if (id) {
           await guardar(c.id, 'robo', `${MARCA_EXEMPLO_TREINO}\n${legenda}`, id)
@@ -654,9 +661,9 @@ async function tratarMensagem(m: MensagemRecebida) {
       }
     }
     // Se o anexo não estiver disponível, ainda respondemos ao pedido, sem fingir envio.
-    const introducao = fluxoTreino.intencao === 'ajustar'
+    const introducao = ofertaQualificada ? '' : fluxoTreino.intencao === 'ajustar'
       ? 'Posso te ajudar a encaminhar a revisão do treino.'
-      : 'No FormaCerta, a ficha tem séries, repetições e vídeos. A montagem personalizada é feita por um personal e contratada à parte do Aluno Pro.'
+      : APRESENTACAO_TREINO
     const resposta = [introducao, pergunta].filter(Boolean).join('\n\n')
     const id = await mandarTexto(m.numeroId, token, m.de, resposta)
     if (id) await guardar(c.id, 'robo', resposta, id)
