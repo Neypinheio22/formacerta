@@ -37,9 +37,44 @@
     <meta name="twitter:title" content="FormaCerta | Avaliação Postural e Personal Online" />
     <meta name="twitter:description" content="Avaliação postural, treinos e orientação profissional online. Sua primeira avaliação é grátis." />
     <meta name="twitter:image" content="https://formacerta.app.br/capa-compartilhar.jpg" />
+
+    <!-- Nome do site e logo para o Google -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://formacerta.app.br/#site",
+            "url": "https://formacerta.app.br/",
+            "name": "FormaCerta",
+            "alternateName": ["Forma Certa", "formacerta.app.br"],
+            "inLanguage": "pt-BR",
+            "publisher": { "@id": "https://formacerta.app.br/#empresa" }
+          },
+          {
+            "@type": "Organization",
+            "@id": "https://formacerta.app.br/#empresa",
+            "name": "FormaCerta",
+            "url": "https://formacerta.app.br/",
+            "logo": "https://formacerta.app.br/icon-512.png",
+            "sameAs": ["https://www.instagram.com/forma_certaapp/"]
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <h1>FormaCerta: avaliação postural e personal online</h1>
+      <p>Para usar o aplicativo, ative o JavaScript no navegador. Conheça o FormaCerta:</p>
+      <ul>
+        <li><a href="/avaliacao-gratis/">Avaliação postural grátis pelo celular</a></li>
+        <li><a href="/captacao/aluno/">App para quem treina</a></li>
+        <li><a href="/captacao/personal/">App para personal trainer</a></li>
+      </ul>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
