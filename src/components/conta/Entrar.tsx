@@ -221,6 +221,19 @@ export function Entrar() {
         )}
       </div>
 
+      {/* Links de verdade (com href): é por aqui que o Google chega às páginas públicas a partir da raiz. */}
+      <nav className="links-legais" aria-label="Conheça o FormaCerta">
+        <a className="link" href="/avaliacao-gratis/">
+          Avaliação postural grátis
+        </a>
+        <a className="link" href="/captacao/aluno/">
+          Para quem treina
+        </a>
+        <a className="link" href="/captacao/personal/">
+          Para personal trainer
+        </a>
+      </nav>
+
       <p className="links-legais">
         <button className="link" onClick={() => setVer('termos')}>
           Termos de uso
