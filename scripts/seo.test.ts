@@ -11,6 +11,7 @@ const paginas: [string, string][] = [
   ['captacao/personal/', 'public/captacao/personal/index.html'],
   ['guias/avaliacao-postural/', 'public/guias/avaliacao-postural/index.html'],
   ['guias/anteriorizacao-da-cabeca/', 'public/guias/anteriorizacao-da-cabeca/index.html'],
+  ['guias/exercicios-para-postura/', 'public/guias/exercicios-para-postura/index.html'],
   ['guias/banco-de-wells/', 'public/guias/banco-de-wells/index.html'],
 ]
 
