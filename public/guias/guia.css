@@ -29,4 +29,12 @@
 .guia .chamada p{margin:0 0 18px}
 .guia .atencao{border-left:4px solid var(--orange);background:var(--card);border-radius:0 14px 14px 0;padding:14px 18px;margin:20px 0}
 .guia .atencao p{margin:0}
-@media(max-width:640px){.guia .fotos-guia{grid-template-columns:1fr 1fr}.guia .chamada .btn{width:100%;padding:0 12px;font-size:15px}.guia table.curta{min-width:0;font-size:13.5px}.guia .curta th,.guia .curta td{padding:10px 8px}}
+.guia .desenho{margin:22px 0}
+.guia .desenho svg{width:100%;height:auto;background:var(--card);border:1px solid var(--line);border-radius:16px}
+.guia .calculadora{display:grid;grid-template-columns:1fr 1fr;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px}
+.guia .calculadora label{display:grid;gap:6px;font-size:14px;font-weight:600;color:var(--ink)}
+.guia .calculadora input,.guia .calculadora select{width:100%;min-height:50px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px}
+.guia .calculadora .btn,.guia .calculadora output{grid-column:1/-1}
+.guia .calculadora output{font-weight:700;color:var(--green)}
+.guia .calculadora output:empty{display:none}
+@media(max-width:640px){.guia .fotos-guia{grid-template-columns:1fr 1fr}.guia .chamada .btn{width:100%;padding:0 12px;font-size:15px}.guia table.curta{min-width:0;font-size:13.5px}.guia .curta th,.guia .curta td{padding:10px 6px}}
