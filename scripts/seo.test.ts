@@ -10,6 +10,7 @@ const paginas: [string, string][] = [
   ['captacao/aluno/', 'public/captacao/aluno/index.html'],
   ['captacao/personal/', 'public/captacao/personal/index.html'],
   ['guias/avaliacao-postural/', 'public/guias/avaliacao-postural/index.html'],
+  ['guias/banco-de-wells/', 'public/guias/banco-de-wells/index.html'],
 ]
 
 // As páginas públicas já ficaram fora do Google por causa de um "noindex" esquecido.
